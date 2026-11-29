@@ -32,7 +32,7 @@
               <button class="btn-pri sm" (click)="respond(r, true)">Accepter</button>
             </div>
           } @else {
-            <span class="badge-st" [class]="'badge-st ' + r.status">{{ labels[r.status] ?? r.status }}</span>
+            <span class="badge-st" [class]="'badge-st ' + r.status">{{ labels[r.status] }}</span>
           }
         </div>
       }
