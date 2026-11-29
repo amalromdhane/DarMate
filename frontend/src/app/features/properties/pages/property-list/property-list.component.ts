@@ -84,9 +84,12 @@ export class PropertyListComponent implements OnInit {
     this.active.set(out);
   }
   toggleFav(p: PropertyCard): void {
-    if (!this.auth.isLoggedIn()) { this.router.navigate(['/auth/login']); return; }
-    (p.is_favorite ? this.favs.remove(p.id) : this.favs.add(p.id)).subscribe(() => this.load());
-  }
+  if (!this.auth.isLoggedIn()) { this.router.navigate(['/auth/login']); return; }
+  const next = !p.is_favorite;
+  const set = (v: boolean) => this.result.update(r => r && { ...r, items: r.items.map(x => x.id === p.id ? { ...x, is_favorite: v } : x) });
+  set(next);
+  (next ? this.favs.add(p.id) : this.favs.remove(p.id)).subscribe({ error: () => set(!next) });
+}
   saveSearch(): void {
     const name = prompt('Nom de la recherche ?');
     if (name) this.svc.saveSearch(name, this.filters(), true).subscribe(() => this.toast.show('Recherche enregistrée avec alerte.'));
