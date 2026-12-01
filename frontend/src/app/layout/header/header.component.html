@@ -117,8 +117,8 @@
           <a routerLink="/messages" routerLinkActive="on" (click)="closeAll()">Messages</a>
         }
       } @else {
-        <a routerLink="/" fragment="about" (click)="closeAll()">À propos</a>
-        <a routerLink="/" fragment="contact" (click)="closeAll()">Contact</a>
+      <a href="#about" (click)="scrollToSection($event, 'about')">À propos</a>
+      <a href="#contact" (click)="scrollToSection($event, 'contact')">Contact</a>
       }
     </nav>
 

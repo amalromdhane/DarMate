@@ -143,7 +143,7 @@
       <p>Publiez votre chambre, studio ou appartement gratuitement et trouvez un locataire sérieux en quelques jours.
         Rejoignez la communauté DarMate.</p>
     </div>
-    <a routerLink="/auth/register" class="btn-primary">Publier une annonce <app-icon name="right" [size]="16" /></a>
+    <a [routerLink]="publishLink()" class="btn-primary" (click)="onPublish($event)">Publier une annonce <app-icon name="right" [size]="16" /></a>
   </div>
 </section>
 
