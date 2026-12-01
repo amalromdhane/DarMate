@@ -27,3 +27,4 @@ export interface Review { id: number; rating: number; comment?: string; }
 export interface ReviewList { items: Review[]; average: number | null; count: number; }
 export interface AdminUser { id: number; email: string; status: string; roles: string[]; }
 export interface SavedSearch { id: number; name: string; filters: PropertyFilters; alert_active: boolean; }
+export interface AppNotification { id: number; title: string; body?: string; is_read: boolean; type?: string; link?: string | null; created_at?: string; }

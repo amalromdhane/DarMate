@@ -7,6 +7,8 @@ import { PropertyCardComponent } from '../../../properties/components/property-c
 import { PropertyService } from '../../../properties/services/property.service';
 import { FavoriteService } from '../../../favorites/services/favorite.service';
 import { AuthService } from '../../../../core/auth.service';
+import { ToastService } from '../../../../core/toast.service';
+
 interface Win { x: number; y: number; lit: boolean; }
 
 @Component({
@@ -28,6 +30,7 @@ export class HomeComponent implements OnInit, AfterViewInit {
   filtered = signal(false);
   total = signal(0);
   private applied: PropertyFilters = { sort: 'recent' };
+  private toast = inject(ToastService); 
 
   cities = signal<Ref[]>([]);
   categories = signal<Ref[]>([]);
@@ -137,4 +140,16 @@ allParams(): Record<string, string> {
     set(next);
     (next ? this.favs.add(p.id) : this.favs.remove(p.id)).subscribe({ error: () => set(!next) });
   }
+
+  publishLink(): string {
+  return this.auth.isLoggedIn() && this.auth.isOwner() ? '/properties/new' : '/auth/register';
+}
+
+onPublish(event: Event): void {
+  // connecté mais sans rôle propriétaire : l’inscription n’a pas de sens, on explique
+  if (this.auth.isLoggedIn() && !this.auth.isOwner()) {
+    event.preventDefault();
+    this.toast.show('Votre compte n’a pas le rôle propriétaire. Contactez-nous pour l’activer.', true);
+  }
+}
 }

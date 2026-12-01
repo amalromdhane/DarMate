@@ -74,7 +74,7 @@
 
 
 import { Component, ElementRef, HostListener, effect, inject, signal, untracked } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { RouterLink, RouterLinkActive ,Router} from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { NotificationService } from '../../features/notifications/services/notification.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
@@ -84,6 +84,8 @@ export class HeaderComponent {
   private notifs = inject(NotificationService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   open = signal(false); userMenuOpen = signal(false); unread = signal(0);
+  private router = inject(Router);
+
   constructor() {
     effect(() => {
       const logged = this.auth.isLoggedIn();
@@ -100,4 +102,26 @@ export class HeaderComponent {
     if (!this.host.nativeElement.querySelector('.user')?.contains(e.target as Node)) this.userMenuOpen.set(false);
   }
   @HostListener('document:keydown.escape') onEsc(): void { this.closeAll(); }
+  
+  scrollToSection(event: Event, id: string): void {
+    event.preventDefault();
+    this.open.set(false);
+
+    const element = document.getElementById(id);
+    if (element) {
+      const top = element.getBoundingClientRect().top + window.scrollY - 100;
+      window.scrollTo({ top, behavior: 'smooth' });
+      return;
+    }
+
+    this.router.navigate(['/']).then(() => {
+      setTimeout(() => {
+        const el = document.getElementById(id);
+        if (el) {
+          const top = el.getBoundingClientRect().top + window.scrollY - 100;
+          window.scrollTo({ top, behavior: 'smooth' });
+        }
+      }, 150);
+    });
+  }
 }

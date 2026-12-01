@@ -24,6 +24,10 @@ const ICONS = {
   clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z|M12 6v6l4 2',
   shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
   bell: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9|M10.3 21a1.94 1.94 0 0 0 3.4 0',
+  image: 'M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z|M9 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4z|m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21',
+  upload: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4|m17 8-5-5-5 5|M12 3v12',
+  plus: 'M12 5v14|M5 12h14',
+  minus: 'M5 12h14',
 } as const;
 export type IconName = keyof typeof ICONS;
 @Component({ selector: 'app-icon', standalone: true, templateUrl: './icon.component.html', styleUrl: './icon.component.css' })

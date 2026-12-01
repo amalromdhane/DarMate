@@ -1,7 +1,7 @@
 :host{--page:#fff;display:block;position:relative;isolation:isolate;min-height:70vh;margin-bottom:-4rem;padding:2.2rem 0 5rem}
 @media(prefers-color-scheme:dark){:host{--page:var(--card)}}
 :host::before{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:calc(50% - 50vw);width:100vw;background:var(--page)}
-.wrap{max-width:1150px;margin:0 auto;padding:0 1.2rem}
+.wrap{max-width:1300px;margin:0 auto;padding:0 1.2rem}
 
 .top{position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:flex-end;gap:1rem;flex-wrap:wrap;padding:2rem 2.2rem;margin-bottom:1.6rem;border-radius:26px;border:1px solid var(--line);
   background:radial-gradient(circle at 92% 8%,color-mix(in srgb,var(--pri) 16%,transparent),transparent 45%),color-mix(in srgb,var(--pri) 5%,var(--page))}
