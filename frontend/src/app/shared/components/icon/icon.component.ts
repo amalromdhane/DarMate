@@ -28,6 +28,11 @@ const ICONS = {
   upload: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4|m17 8-5-5-5 5|M12 3v12',
   plus: 'M12 5v14|M5 12h14',
   minus: 'M5 12h14',
+  edit: 'M12 20h9|M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
+  trash: 'M3 6h18|M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6|M10 11v6|M14 11v6|M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2',
+  eye: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z|M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  pause: 'M6 4h4v16H6z|M14 4h4v16h-4z',
+
 } as const;
 export type IconName = keyof typeof ICONS;
 @Component({ selector: 'app-icon', standalone: true, templateUrl: './icon.component.html', styleUrl: './icon.component.css' })

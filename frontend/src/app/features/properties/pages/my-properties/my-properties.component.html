@@ -1,10 +1,4 @@
-<!-- <div class="row"><h1>Mes annonces</h1><a routerLink="/properties/new">Nouvelle annonce</a></div>
-<div class="grid">@for (p of data()?.items ?? []; track p.id) {
-  <div><app-property-card [property]="p" [showFav]="false" />
-  <div class="row"><span class="tag">{{ p.status === 'AVAILABLE' ? 'Suspendre' : 'Mettre en ligne' }}</span><a [routerLink]="['/properties', p.id, 'edit']">Modifier</a>
-  <button class="alt" (click)="toggle(p)">{{ p.status === 'PUBLISHED' ? 'Suspendre' : 'Publier' }}</button><button class="alt" (click)="remove(p)">Supprimer</button></div></div>
-} @empty { <p>Vous n’avez pas encore d’annonce.</p> }</div> -->
-<div class="page-header">
+<!-- <div class="page-header">
   <div>
     <h1>Mes annonces</h1>
     <p class="subtitle">Gérez vos biens, modifiez les détails ou changez leur visibilité.</p>
@@ -18,13 +12,13 @@
   </a>
 </div>
 
+
 <div class="grid">
   @for (p of data()?.items ?? []; track p.id) {
     <div class="property-item">
-      <!-- La carte existante -->
       <app-property-card [property]="p" [showFav]="false" />
       
-      <!-- Barre d'actions -->
+    
       <div class="item-actions">
       
         <div class="action-buttons">
@@ -66,6 +60,93 @@
       <h3>Vous n’avez pas encore d’annonce</h3>
       <p>Publiez votre premier bien pour commencer à recevoir des demandes.</p>
       <a routerLink="/properties/new" class="btn-primary">Créer une annonce</a>
+    </div>
+  }
+</div> -->
+
+
+<div class="wrap">
+  <header class="top">
+    <span class="deco" aria-hidden="true"><app-icon name="home" [size]="200" /></span>
+    <div class="intro">
+      <p class="eyebrow"><span class="bubble"><app-icon name="building" [size]="15" /></span> Espace propriétaire</p>
+      <h1>Mes annonces</h1>
+      <p class="sub">Gérez vos logements : modifiez, suspendez ou supprimez vos annonces.</p>
+      @if (data()?.total) {
+        <div class="stats">
+          <span><app-icon name="home" [size]="15" /> <b>{{ data()!.total }}</b> annonce{{ data()!.total > 1 ? 's' : '' }}</span>
+          <span><app-icon name="eye" [size]="15" /> <b>{{ online() }}</b> en ligne</span>
+          <span><app-icon name="pause" [size]="15" /> <b>{{ paused() }}</b> suspendue{{ paused() > 1 ? 's' : '' }}</span>
+        </div>
+      }
+    </div>
+    <a class="outline" routerLink="/properties/new"><app-icon name="plus" [size]="16" /> Nouvelle annonce</a>
+  </header>
+
+  @if (loading()) {
+    <div class="grid">@for (s of skeletons; track s) { <div class="sk"></div> }</div>
+  } @else if (items().length) {
+    @if (counts().length > 1) {
+      <div class="chips" role="group" aria-label="Filtrer par statut">
+        <button type="button" class="chip" [class.on]="!filter()" (click)="filter.set('')">Toutes</button>
+        @for (c of counts(); track c[0]) { <button type="button" class="chip" [class.on]="filter() === c[0]" (click)="filter.set(c[0])">{{ c[0] | statusLabel }} <small>{{ c[1] }}</small></button> }
+      </div>
+    }
+
+    <div class="grid">
+      @for (p of visible(); track p.id; let i = $index) {
+        <article class="card" [style.--i]="i">
+          <div class="media">
+            <a class="photo" [routerLink]="['/properties', p.id]" [attr.aria-label]="'Voir ' + p.title">
+              @if (cover(p); as src) { <img [src]="src" alt="" loading="lazy" decoding="async"> } @else { <span class="ph"><app-icon name="home" [size]="40" /></span> }
+            </a>
+            <span class="st" [attr.data-s]="p.status">{{ p.status | statusLabel }}</span>
+            @if (p.coliving) { <span class="badge"><app-icon name="users" [size]="13" /> Colocation</span> }
+            <span class="price">{{ p.price | number: '1.0-0' }} DT<small>/mois</small></span>
+          </div>
+
+          <div class="body">
+            <p class="meta">
+              @if (p.category_name) { <span class="type">{{ p.category_name }}</span> }
+              @if (p.city_name) { <span class="loc"><app-icon name="pin" [size]="14" /> {{ p.city_name }}</span> }
+            </p>
+            <a [routerLink]="['/properties', p.id]"><h3>{{ p.title }}</h3></a>
+            @if (p.rooms || p.surface_m2) {
+              <ul class="facts">
+                @if (p.rooms) { <li><app-icon name="bed" [size]="16" /> {{ p.rooms }} pièce{{ p.rooms > 1 ? 's' : '' }}</li> }
+                @if (p.surface_m2) { <li><app-icon name="area" [size]="16" /> {{ p.surface_m2 }} m²</li> }
+              </ul>
+            }
+
+            <div class="actions">
+              @if (confirming() === p.id) {
+                <span class="ask">Supprimer cette annonce ?</span>
+                <button type="button" class="danger" [disabled]="busy().includes(p.id)" (click)="remove(p)">Oui, supprimer</button>
+                <button type="button" class="ghost" (click)="confirming.set(null)">Annuler</button>
+              } @else {
+                <a class="edit" [routerLink]="['/properties', p.id, 'edit']"><app-icon name="edit" [size]="15" /> Modifier</a>
+                @if (p.status !== 'RENTED') {
+                  <button type="button" class="ghost" [disabled]="busy().includes(p.id)" (click)="toggle(p)">
+                    @if (p.status === 'AVAILABLE') { <app-icon name="pause" [size]="15" /> Suspendre } @else { <app-icon name="eye" [size]="15" /> Mettre en ligne }
+                  </button>
+                }
+                <button type="button" class="trash" (click)="confirming.set(p.id)" [attr.aria-label]="'Supprimer ' + p.title" title="Supprimer"><app-icon name="trash" [size]="16" /></button>
+              }
+            </div>
+          </div>
+        </article>
+      } @empty {
+        <div class="none"><p>Aucune annonce avec ce statut.</p><button type="button" class="chip on" (click)="filter.set('')">Voir toutes les annonces</button></div>
+      }
+    </div>
+
+    @if (data(); as d) { <app-pagination [page]="d.page" [total]="d.total" [size]="d.size" (pageChange)="go($event)" /> }
+  } @else {
+    <div class="empty">
+      <span class="orb"><span class="ring"></span><span class="ring r2"></span><app-icon name="home" [size]="32" /></span>
+      <h2>Vous n’avez pas encore d’annonce</h2>
+      <p>Publiez votre premier logement pour recevoir des demandes de location.</p>
+      <a class="solid" routerLink="/properties/new">Publier une annonce <app-icon name="right" [size]="16" /></a>
     </div>
   }
 </div>
