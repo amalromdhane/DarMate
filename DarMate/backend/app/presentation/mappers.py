@@ -1,5 +1,6 @@
 """Conversion des DTO/entités applicatifs vers les schémas de réponse."""
 from app.application.dto import dto
+from app.presentation.schemas import admin as sad
 from app.presentation.schemas import auth as sa
 from app.presentation.schemas import messaging as sm
 from app.presentation.schemas import properties as sp
@@ -63,3 +64,44 @@ def conversation_out(v: dto.ConversationView) -> sm.ConversationOut:
     last = message_out(dto.MessageView(v.last_message, [], "sent")) if v.last_message else None
     return sm.ConversationOut(id=v.conversation.id, type=v.conversation.type, title=v.title, member_ids=v.member_ids,
                               last_message=last, unread_count=v.unread_count)
+
+
+def admin_user_out(v: dto.AdminUserView) -> sad.AdminUserOut:
+    u, p = v.user, v.profile
+    return sad.AdminUserOut(
+        id=u.id,
+        email=u.email,
+        first_name=p.first_name if p else None,
+        last_name=p.last_name if p else None,
+        status=u.status,
+        roles=v.roles,
+        created_at=u.created_at.isoformat() if u.created_at else None,
+        last_login_at=u.last_login_at.isoformat() if u.last_login_at else None,
+    )
+
+
+def admin_property_out(v: dto.AdminPropertyView) -> sad.AdminPropertyOut:
+    p = v.property
+    return sad.AdminPropertyOut(
+        id=p.id,
+        owner_id=p.owner_id,
+        owner_name=v.owner_name,
+        owner_email=v.owner_email,
+        title=p.title,
+        description=p.description,
+        price=p.price,
+        rooms=p.rooms,
+        surface_m2=p.surface_m2,
+        address=p.address,
+        city_id=p.city_id,
+        city_name=v.city_name,
+        category_id=p.category_id,
+        category_name=v.category_name,
+        coliving_allowed=p.coliving_allowed,
+        max_roommates=p.max_roommates,
+        status=p.status,
+        view_count=p.view_count,
+        images=[sp.ImageOut.model_validate(i) for i in v.images],
+        rejection_reason=v.rejection_reason,
+        created_at=p.created_at.isoformat() if p.created_at else None,
+    )

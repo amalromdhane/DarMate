@@ -1,4 +1,4 @@
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 
 from app.domain.entities import entities as e
 from app.domain.entities.enums import UserStatus
@@ -32,12 +32,23 @@ class SqlUserRepository(SqlRepository[e.User], ports.UserRepository):
             self.s.add(UserRoleModel(user_id=user_id, role_id=role.id))
         self.s.flush()
 
-    def search(self, text, status, page, size):
+    def search(self, text, status, page, size, role=None):
         stmt = select(UserModel)
         if text:
-            stmt = stmt.where(UserModel.email.like(f"%{text.lower()}%"))
+            like = f"%{text.strip().lower()}%"
+            stmt = stmt.outerjoin(UserProfileModel, UserProfileModel.user_id == UserModel.id).where(
+                or_(
+                    func.lower(UserModel.email).like(like),
+                    func.lower(UserProfileModel.first_name).like(like),
+                    func.lower(UserProfileModel.last_name).like(like),
+                )
+            )
         if status:
             stmt = stmt.where(UserModel.status == status)
+        if role:
+            stmt = stmt.join(UserRoleModel, UserRoleModel.user_id == UserModel.id).join(
+                RoleModel, RoleModel.id == UserRoleModel.role_id
+            ).where(RoleModel.name == role)
         total = self.s.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
         rows = self._all(stmt.order_by(UserModel.id.desc()).offset((page - 1) * size).limit(size))
         return rows, total
@@ -74,6 +85,24 @@ class SqlIdentityDocumentRepository(SqlRepository[e.IdentityDocument], ports.Ide
 
 class SqlAuditLogRepository(SqlRepository[e.AuditLog], ports.AuditLogRepository):
     model, entity = AuditLogModel, e.AuditLog
+
+    def latest_for_entities(self, entity_type, entity_ids, action):
+        out: dict[int, e.AuditLog] = {}
+        if not entity_ids:
+            return out
+        stmt = (
+            select(AuditLogModel)
+            .where(
+                AuditLogModel.entity_type == entity_type,
+                AuditLogModel.entity_id.in_(entity_ids),
+                AuditLogModel.action == action,
+            )
+            .order_by(AuditLogModel.id.desc())
+        )
+        for row in self._all(stmt):
+            if row.entity_id is not None and row.entity_id not in out:
+                out[row.entity_id] = row
+        return out
 
 
 class SqlReportRepository(SqlRepository[e.Report], ports.ReportRepository):

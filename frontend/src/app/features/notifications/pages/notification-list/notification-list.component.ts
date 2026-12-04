@@ -18,7 +18,7 @@ import { ToastService } from '../../../../core/toast.service';
 import { AppNotification } from '../../../../models';
 import { IconComponent, IconName } from '../../../../shared/components/icon/icon.component';
 import { NotificationService } from '../../services/notification.service';
-const ICONS: Record<string, IconName> = { MESSAGE: 'message', RENTAL_REQUEST: 'key', RENTAL_RESPONSE: 'key', GROUP_INVITATION: 'users', ROOMMATE_REQUEST: 'users', VISIT: 'calendar', NEW_PROPERTY: 'home' };
+const ICONS: Record<string, IconName> = { MESSAGE: 'message', RENTAL_REQUEST: 'key', RENTAL_RESPONSE: 'key', GROUP_INVITATION: 'users', ROOMMATE_REQUEST: 'users', VISIT: 'calendar', NEW_PROPERTY: 'home', PROPERTY_MODERATION: 'shield' };
 @Component({ selector: 'app-notification-list', standalone: true, imports: [RouterLink, IconComponent], templateUrl: './notification-list.component.html', styleUrl: './notification-list.component.css' })
 export class NotificationListComponent implements OnInit {
   private svc = inject(NotificationService); private router = inject(Router); private toast = inject(ToastService);

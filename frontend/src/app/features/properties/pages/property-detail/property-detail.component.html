@@ -170,7 +170,7 @@
     }
   </section>
 
-  <div class="layout" [class.solo]="auth.isLoggedIn() && !canAct(p)">
+  <div class="layout" [class.solo]="auth.isLoggedIn() && !canAct(p) && !isOwnerView(p)">
     <div class="main">
       <section class="facts">
         @if (p.rooms) { <div class="fact"><span class="ic"><app-icon name="bed" /></span><b>{{ p.rooms }}</b><small>Pièces</small></div> }
@@ -242,6 +242,24 @@
           }
 
           <button type="button" class="alt contact" (click)="contact()"><app-icon name="message" [size]="18" /> Contacter le propriétaire</button>
+        </div>
+      </aside>
+    } @else if (isOwnerView(p)) {
+      <aside class="side">
+        <div class="box">
+          <div class="boxPrice"><b>Statistiques</b> <span>de l'annonce</span></div>
+          @if (ownerStats(); as os) {
+            <div class="owner-stats-grid">
+              <div class="os-item"><span class="os-ic"><app-icon name="eye" [size]="16" /></span><b>{{ os.views }}</b><small>Vues</small></div>
+              <div class="os-item"><span class="os-ic"><app-icon name="heart" [size]="16" /></span><b>{{ os.favorites }}</b><small>Favoris</small></div>
+              <div class="os-item"><span class="os-ic"><app-icon name="key" [size]="16" /></span><b>{{ os.rental_requests }}</b><small>Demandes</small></div>
+              <div class="os-item"><span class="os-ic"><app-icon name="calendar" [size]="16" /></span><b>{{ os.visits ?? 0 }}</b><small>Visites</small></div>
+            </div>
+          } @else {
+            <p class="muted">Chargement des statistiques…</p>
+          }
+          <a class="cta" routerLink="/properties/mine" [queryParams]="{ tab: 'stats' }"><app-icon name="chart" [size]="18" /> Toutes mes statistiques</a>
+          <a class="alt" [routerLink]="['/properties', p.id, 'edit']"><app-icon name="edit" [size]="18" /> Modifier l'annonce</a>
         </div>
       </aside>
     } @else if (!auth.isLoggedIn()) {

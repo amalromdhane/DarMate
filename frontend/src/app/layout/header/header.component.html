@@ -116,6 +116,12 @@
           <a routerLink="/rental-requests" routerLinkActive="on" (click)="closeAll()">Demandes</a>
           <a routerLink="/messages" routerLinkActive="on" (click)="closeAll()">Messages</a>
         }
+        @if (auth.isOwner()) {
+          <a routerLink="/properties/mine" routerLinkActive="on" (click)="closeAll()">Mes annonces</a>
+        }
+        @if (auth.isAdmin()) {
+          <a routerLink="/admin" routerLinkActive="on" (click)="closeAll()">Administration</a>
+        }
       } @else {
       <a href="#about" (click)="scrollToSection($event, 'about')">À propos</a>
       <a href="#contact" (click)="scrollToSection($event, 'contact')">Contact</a>
