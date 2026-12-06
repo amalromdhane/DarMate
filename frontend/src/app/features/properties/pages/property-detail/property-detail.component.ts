@@ -50,7 +50,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../../core/auth.service';
 import { ToastService } from '../../../../core/toast.service';
-import { PropertyDetail, ReviewList } from '../../../../models';
+import { PropertyDetail, PropertyStats, ReviewList } from '../../../../models';
 import { IconComponent } from '../../../../shared/components/icon/icon.component';
 import { mediaUrls } from '../../../../shared/media-url';
 import { MessagingService } from '../../../messaging/services/messaging.service';
@@ -64,6 +64,7 @@ export class PropertyDetailComponent implements OnInit {
   private svc = inject(PropertyService); private rentals = inject(RentalService); private visits = inject(VisitService);
   private chat = inject(MessagingService); private router = inject(Router); private toast = inject(ToastService);
   property = signal<PropertyDetail | null>(null); reviews = signal<ReviewList | null>(null);
+  ownerStats = signal<PropertyStats | null>(null);
   sel = signal(0); tab = signal<'rent' | 'visit'>('rent'); sentRent = signal(false); sentVisit = signal(false);
   gallery = computed(() => mediaUrls(this.property()?.images));
   stars = [1, 2, 3, 4, 5];
@@ -73,10 +74,16 @@ export class PropertyDetailComponent implements OnInit {
   visitForm = inject(FormBuilder).nonNullable.group({ starts_at: ['', Validators.required], ends_at: ['', Validators.required], note: '' });
   ngOnInit(): void {
     const n = Number(this.id());
-    this.svc.get(n).subscribe(p => this.property.set(p));
+    this.svc.get(n).subscribe(p => {
+      this.property.set(p);
+      if (this.isOwnerView(p)) {
+        this.svc.stats(n).subscribe(s => this.ownerStats.set(s));
+      }
+    });
     this.svc.reviews(n).subscribe(r => this.reviews.set(r));
   }
   coliving(p: PropertyDetail): boolean { return (p.coliving_allowed ?? p.coliving) === true; }
+  isOwnerView(p: PropertyDetail): boolean { return this.auth.isOwner() && p.owner_id === this.auth.user()?.id; }
 
   // Seul un chercheur peut louer, visiter ou contacter, et jamais pour sa propre annonce
   canAct(p: PropertyDetail): boolean { return this.auth.isSeeker() && p.owner_id !== this.auth.user()?.id; }

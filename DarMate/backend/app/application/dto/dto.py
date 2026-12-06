@@ -53,6 +53,7 @@ class CreatePropertyCmd:
     conditions: str | None = None
     available_from: date | None = None
     publish: bool = False
+    submit_for_review: bool = False
 
 
 @dataclass
@@ -85,6 +86,24 @@ class PropertyCard:
     city_name: str
     cover: str | None
     is_favorite: bool = False
+
+
+@dataclass
+class AdminUserView:
+    user: e.User
+    profile: e.UserProfile | None
+    roles: list[str]
+
+
+@dataclass
+class AdminPropertyView:
+    property: e.Property
+    owner_name: str
+    owner_email: str
+    city_name: str
+    category_name: str
+    images: list[e.PropertyImage]
+    rejection_reason: str | None = None
 
 
 @dataclass

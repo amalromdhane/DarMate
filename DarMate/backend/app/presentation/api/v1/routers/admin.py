@@ -2,7 +2,8 @@ from fastapi import APIRouter, Depends, Query, Response
 
 from app.application.dto.dto import Actor
 from app.application.use_cases import admin as uc
-from app.domain.entities.enums import UserStatus
+from app.domain.entities.enums import PropertyStatus, RoleName, UserStatus
+from app.presentation import mappers
 from app.presentation.dependencies.security import provide, require_admin
 from app.presentation.schemas import admin as s
 from app.presentation.schemas.common import PageOut
@@ -11,18 +12,32 @@ router = APIRouter(prefix="/admin", tags=["Administration"], dependencies=[Depen
 
 
 @router.get("/users", response_model=PageOut[s.AdminUserOut])
-def users(q: str | None = Query(None, max_length=100), status: UserStatus | None = None, page: int = Query(1, ge=1),
-          size: int = Query(20, ge=1, le=100), actor: Actor = Depends(require_admin), usecase: uc.AdminUsers = Depends(provide(uc.AdminUsers))):
-    p = usecase.list(actor, q, status, page, size)
-    return PageOut(items=[s.AdminUserOut(id=u.id, email=u.email, status=u.status, roles=r,
-                                         created_at=u.created_at.isoformat() if u.created_at else None) for u, r in p.items],
-                   total=p.total, page=p.page, size=p.size)
+def users(q: str | None = Query(None, max_length=100), status: UserStatus | None = None,
+          role: RoleName | None = None, page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
+          actor: Actor = Depends(require_admin), usecase: uc.AdminUsers = Depends(provide(uc.AdminUsers))):
+    p = usecase.list(actor, q, status, page, size, role)
+    return PageOut(items=[mappers.admin_user_out(v) for v in p.items], total=p.total, page=p.page, size=p.size)
 
 
 @router.patch("/users/{user_id}/status", response_model=s.AdminUserOut)
 def set_status(user_id: int, body: s.UserStatusIn, actor: Actor = Depends(require_admin), usecase: uc.AdminUsers = Depends(provide(uc.AdminUsers))):
-    u = usecase.set_status(actor, user_id, body.status)
-    return s.AdminUserOut(id=u.id, email=u.email, status=u.status, roles=usecase.users.get_roles(u.id))
+    v = usecase.set_status(actor, user_id, body.status)
+    return mappers.admin_user_out(v)
+
+
+@router.get("/properties", response_model=PageOut[s.AdminPropertyOut])
+def properties(q: str | None = Query(None, max_length=100), status: PropertyStatus | None = None,
+               page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
+               actor: Actor = Depends(require_admin), usecase: uc.AdminProperties = Depends(provide(uc.AdminProperties))):
+    p = usecase.list(actor, q, status, page, size)
+    return PageOut(items=[mappers.admin_property_out(v) for v in p.items], total=p.total, page=p.page, size=p.size)
+
+
+@router.patch("/properties/{property_id}/moderation", response_model=s.AdminPropertyOut)
+def moderate_property(property_id: int, body: s.PropertyModerationIn, actor: Actor = Depends(require_admin),
+                      usecase: uc.AdminProperties = Depends(provide(uc.AdminProperties))):
+    v = usecase.moderate(actor, property_id, body.status, body.reason)
+    return mappers.admin_property_out(v)
 
 
 @router.get("/stats")
