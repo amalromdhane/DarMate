@@ -4,13 +4,13 @@ from sqlalchemy import distinct, func, select
 from sqlalchemy.orm import Session
 
 from app.core.clock import utcnow
-from app.domain.entities.enums import PropertyStatus, RentalStatus, ReportStatus, RoleName, UserStatus
+from app.domain.entities.enums import PropertyStatus, RentalStatus, RoleName, UserStatus
 from app.domain.repositories import ports
 from app.infrastructure.models.messaging import MessageModel
 from app.infrastructure.models.property import PropertyModel
 from app.infrastructure.models.rental import RentalRequestModel, VisitModel
 from app.infrastructure.models.roommate import RoommateGroupModel
-from app.infrastructure.models.user import ReportModel, RoleModel, UserModel, UserRoleModel
+from app.infrastructure.models.user import RoleModel, UserModel, UserRoleModel
 
 
 class SqlStatsRepository(ports.StatsRepository):
@@ -53,7 +53,6 @@ class SqlStatsRepository(ports.StatsRepository):
             "confirmed_rentals": self._count(select(func.count()).select_from(RentalRequestModel).where(
                 RentalRequestModel.status == RentalStatus.CONFIRMED)),
             "visits": self._count(select(func.count()).select_from(VisitModel)),
-            "open_reports": self._count(select(func.count()).select_from(ReportModel).where(ReportModel.status == ReportStatus.OPEN)),
             "new_users_7d": self._count(select(func.count()).select_from(UserModel).where(UserModel.created_at >= since)),
             "messages_7d": self._count(select(func.count()).select_from(MessageModel).where(MessageModel.created_at >= since)),
         }

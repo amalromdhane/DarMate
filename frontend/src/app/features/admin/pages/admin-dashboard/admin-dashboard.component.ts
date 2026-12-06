@@ -2,6 +2,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '../../../../core/auth.service';
 import { ToastService } from '../../../../core/toast.service';
 import { AdminProperty, AdminStats, AdminUser, Page } from '../../../../models';
 import { IconComponent } from '../../../../shared/components/icon/icon.component';
@@ -26,12 +27,16 @@ const ROLE_LABELS: Record<string, string> = {
 export class AdminDashboardComponent implements OnInit {
   private svc = inject(AdminService);
   private toast = inject(ToastService);
+  auth = inject(AuthService);
 
   section = signal<'overview' | 'properties' | 'users'>('overview');
+  sidebarCollapsed = signal(false);
+  mobileNavOpen = signal(false);
   loading = signal(false);
 
   // US-58: Global Stats
   stats = signal<AdminStats | null>(null);
+  recentProperties = signal<AdminProperty[]>([]);
 
   // US-56 & US-57: Users
   users = signal<Page<AdminUser> | null>(null);
@@ -45,7 +50,7 @@ export class AdminDashboardComponent implements OnInit {
   // US-59: Property Moderation
   properties = signal<Page<AdminProperty> | null>(null);
   propQuery = '';
-  propStatus = signal('PENDING');
+  propStatus = signal('');
   propPage = signal(1);
   busyProps = signal<number[]>([]);
   rejectingId = signal<number | null>(null);
@@ -59,6 +64,24 @@ export class AdminDashboardComponent implements OnInit {
   ];
 
   pendingCount = computed(() => this.stats()?.pending_properties ?? 0);
+
+  sectionTitle = computed(() => {
+    switch (this.section()) {
+      case 'overview': return "Vue d'ensemble";
+      case 'properties': return 'Modération des annonces';
+      case 'users': return 'Supervision des comptes';
+    }
+  });
+
+  sectionSubtitle = computed(() => {
+    switch (this.section()) {
+      case 'overview': return 'Indicateurs clés, activité de la plateforme et aperçu opérationnel.';
+      case 'properties': return 'Validez ou rejetez les annonces soumises par les propriétaires.';
+      case 'users': return 'Consultez les membres inscrits, suspendez ou réactivez un compte.';
+    }
+  });
+
+  adminInitial = computed(() => (this.auth.user()?.email?.[0] ?? 'A').toUpperCase());
 
   userBreakdown = computed(() => {
     const s = this.stats();
@@ -93,24 +116,39 @@ export class AdminDashboardComponent implements OnInit {
     this.loadStats();
     this.loadUsers();
     this.loadProperties();
+    this.loadRecentProperties();
   }
 
   openSection(s: 'overview' | 'properties' | 'users', propFilter?: string): void {
     this.section.set(s);
+    this.mobileNavOpen.set(false);
     if (propFilter !== undefined) {
       this.propStatus.set(propFilter);
+      this.propPage.set(1);
+      this.loadProperties();
+    } else if (s === 'properties' && this.propStatus() === '' && this.pendingCount() > 0) {
+      this.propStatus.set('PENDING');
       this.propPage.set(1);
       this.loadProperties();
     }
   }
 
   loadStats(): void {
-    this.svc.stats().subscribe(s => this.stats.set(s));
+    this.svc.stats().subscribe({
+      next: s => this.stats.set(s),
+      error: () => this.toast.show('Impossible de charger les statistiques globales.', true),
+    });
+  }
+
+  loadRecentProperties(): void {
+    this.svc.properties('', 1, undefined, 5).subscribe({
+      next: p => this.recentProperties.set(p.items),
+    });
   }
 
   loadUsers(): void {
     this.loading.set(true);
-    this.svc.users(this.userQuery.trim(), this.userPage(), this.userStatus() || undefined, this.userRole() || undefined, 12).subscribe({
+    this.svc.users(this.userQuery.trim(), this.userPage(), this.userStatus() || undefined, this.userRole() || undefined, 10).subscribe({
       next: u => { this.users.set(u); this.loading.set(false); },
       error: () => this.loading.set(false),
     });
@@ -193,6 +231,7 @@ export class AdminDashboardComponent implements OnInit {
         this.rejectingId.set(null);
         this.toast.show('Annonce validée et mise en ligne.');
         this.loadProperties();
+        this.loadRecentProperties();
         this.loadStats();
       },
       error: () => this.busyProps.update(l => l.filter(id => id !== p.id)),
@@ -206,6 +245,7 @@ export class AdminDashboardComponent implements OnInit {
         this.busyProps.update(l => l.filter(id => id !== p.id));
         this.toast.show('Annonce suspendue.');
         this.loadProperties();
+        this.loadRecentProperties();
         this.loadStats();
       },
       error: () => this.busyProps.update(l => l.filter(id => id !== p.id)),
@@ -231,6 +271,7 @@ export class AdminDashboardComponent implements OnInit {
         this.rejectReason = '';
         this.toast.show('Annonce rejetée et propriétaire notifié.');
         this.loadProperties();
+        this.loadRecentProperties();
         this.loadStats();
       },
       error: () => this.busyProps.update(l => l.filter(id => id !== p.id)),

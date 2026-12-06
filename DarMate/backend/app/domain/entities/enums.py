@@ -18,8 +18,8 @@ class PropertyStatus(str, Enum):
     DRAFT = "DRAFT"
     PENDING = "PENDING"
     AVAILABLE = "AVAILABLE"
-    SUSPENDED = "SUSPENDED"
     REJECTED = "REJECTED"
+    SUSPENDED = "SUSPENDED"
     RENTED = "RENTED"
 
 
