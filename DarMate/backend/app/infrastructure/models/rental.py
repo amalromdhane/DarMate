@@ -1,6 +1,7 @@
 from datetime import date, datetime
+from decimal import Decimal
 
-from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, Enum, ForeignKey, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, Enum, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.domain.entities.enums import RentalStatus, ReviewTarget, VisitStatus
@@ -22,6 +23,12 @@ class RentalRequestModel(Base):
     status: Mapped[RentalStatus] = mapped_column(Enum(RentalStatus, native_enum=False, length=20), default=RentalStatus.PENDING)
     created_at: Mapped[datetime] = created()
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+    # --- paiement Stripe ---
+    stripe_session_id: Mapped[str | None] = mapped_column(String(255), index=True)
+    stripe_payment_intent_id: Mapped[str | None] = mapped_column(String(255))
+    service_fee: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    total_amount: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class VisitModel(Base):

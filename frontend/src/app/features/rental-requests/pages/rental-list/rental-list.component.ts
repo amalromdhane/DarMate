@@ -1,31 +1,19 @@
-// import { Component, inject, OnInit, signal } from '@angular/core';
-// import { RouterLink } from '@angular/router';
-// import { RentalRequest } from '../../../../models';
-// import { StatusLabelPipe } from '../../../../shared/pipes/status-label.pipe';
-// import { RentalService } from '../../services/rental.service';
-// @Component({ selector: 'app-rental-list', standalone: true, imports: [RouterLink, StatusLabelPipe], templateUrl: './rental-list.component.html', styleUrl: './rental-list.component.css' })
-// export class RentalListComponent implements OnInit {
-//   private svc = inject(RentalService);
-//   box = signal<'sent' | 'received'>('sent'); items = signal<RentalRequest[]>([]);
-//   ngOnInit(): void { this.load(); }
-//   setBox(b: 'sent' | 'received'): void { this.box.set(b); this.load(); }
-//   load(): void { this.svc.list(this.box()).subscribe(i => this.items.set(i)); }
-//   setStatus(r: RentalRequest, s: string): void { this.svc.setStatus(r.id, s).subscribe(() => this.load()); }
-//   confirm(r: RentalRequest): void { this.svc.confirm(r.id).subscribe(() => this.load()); }
-// }
 
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { AuthService } from '../../../../core/auth.service';
 import { ToastService } from '../../../../core/toast.service';
-import { Img, RentalRequest } from '../../../../models';
-import { IconComponent } from '../../../../shared/components/icon/icon.component';
-import { mediaUrls } from '../../../../shared/media-url';
+import { RentalRequest } from '../../../../models';
 import { StatusLabelPipe } from '../../../../shared/pipes/status-label.pipe';
 import { RentalService } from '../../services/rental.service';
+import { IconComponent } from '../../../../shared/components/icon/icon.component';
+
+// Keep these imports only if they exist in your project.
+// Adjust their paths if necessary.
+import { Img, mediaUrls } from '../../../../shared/utils/media';
 
 @Component({
   selector: 'app-rental-list',
@@ -42,11 +30,16 @@ import { RentalService } from '../../services/rental.service';
 export class RentalListComponent implements OnInit {
 
   private svc = inject(RentalService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private toast = inject(ToastService);
 
   auth = inject(AuthService);
 
-  // Permissions selon le rôle
+  // --------------------------------------------------
+  // Permissions according to the user's role
+  // --------------------------------------------------
+
   canSent = computed(() => this.auth.isSeeker());
   canReceived = computed(() => this.auth.isOwner());
 
@@ -60,21 +53,29 @@ export class RentalListComponent implements OnInit {
         : 'Mes demandes'
   );
 
-  // Onglet sélectionné par défaut
   box = signal<'sent' | 'received'>(
     this.auth.isSeeker() ? 'sent' : 'received'
   );
 
-  // Données et états
+  // --------------------------------------------------
+  // Data and UI states
+  // --------------------------------------------------
+
   items = signal<RentalRequest[]>([]);
+
   loading = signal(true);
+  paying = signal<number | null>(null);
+
   busy = signal<number[]>([]);
   filter = signal('');
   reviewing = signal<number | null>(null);
 
   skeletons = [1, 2, 3];
 
-  // Statistiques
+  // --------------------------------------------------
+  // Statistics
+  // --------------------------------------------------
+
   counts = computed(() => {
     const m = new Map<string, number>();
 
@@ -101,11 +102,53 @@ export class RentalListComponent implements OnInit {
     ).length
   );
 
+  // --------------------------------------------------
+  // Initialization and Stripe return handling
+  // --------------------------------------------------
+
   ngOnInit(): void {
     this.load();
+
+    const { payment, request_id } = this.route.snapshot.queryParams;
+
+    if (payment === 'success' && request_id) {
+      this.svc.syncPayment(+request_id).subscribe({
+        next: r => {
+          this.toast.show(
+            r.status === 'CONFIRMED'
+              ? 'Paiement reçu : location confirmée !'
+              : 'Paiement en cours de validation, la location sera confirmée dans un instant.'
+          );
+
+          this.load();
+        },
+        error: () => {
+          this.toast.show(
+            'Impossible de vérifier le paiement pour le moment.',
+            true
+          );
+        }
+      });
+    } else if (payment === 'cancelled') {
+      this.toast.show(
+        "Paiement annulé : aucun montant n'a été débité.",
+        true
+      );
+    }
+
+    // Remove Stripe query parameters from the URL
+    if (payment) {
+      this.router.navigate([], {
+        queryParams: {},
+        replaceUrl: true
+      });
+    }
   }
 
-  // Changement entre demandes envoyées et reçues
+  // --------------------------------------------------
+  // Switch between sent and received requests
+  // --------------------------------------------------
+
   setBox(b: 'sent' | 'received'): void {
     if (b === this.box()) return;
 
@@ -119,26 +162,33 @@ export class RentalListComponent implements OnInit {
     this.box.set(b);
     this.filter.set('');
     this.reviewing.set(null);
+
     this.load();
   }
 
-  // Chargement des demandes
+  // --------------------------------------------------
+  // Load rental requests
+  // --------------------------------------------------
+
   load(): void {
     this.loading.set(true);
 
     this.svc.list(this.box()).subscribe({
-      next: (i) => {
+      next: i => {
         this.items.set(i);
         this.loading.set(false);
       },
       error: () => {
         this.loading.set(false);
-        this.toast.show('Impossible de charger les demandes.');
+        this.toast.show('Impossible de charger les demandes.', true);
       }
     });
   }
 
-  // Récupération de l'image du logement
+  // --------------------------------------------------
+  // Get property cover image
+  // --------------------------------------------------
+
   cover(r: RentalRequest): string | null {
     const p = r.property as unknown as Record<string, unknown> | undefined;
 
@@ -161,7 +211,10 @@ export class RentalListComponent implements OnInit {
       : null;
   }
 
-  // Exécution d'une action sur une demande
+  // --------------------------------------------------
+  // Common action handler
+  // --------------------------------------------------
+
   private run(
     r: RentalRequest,
     call: Observable<unknown>,
@@ -177,22 +230,49 @@ export class RentalListComponent implements OnInit {
       },
       error: () => {
         this.busy.update(l => l.filter(id => id !== r.id));
-        this.toast.show('Une erreur est survenue.');
+        this.toast.show('Une erreur est survenue.', true);
       }
     });
   }
 
-  // Accepter ou refuser une demande
+  // --------------------------------------------------
+  // Accept or reject a request
+  // --------------------------------------------------
+
   setStatus(r: RentalRequest, s: string, ok: string): void {
     this.run(r, this.svc.setStatus(r.id, s), ok);
   }
 
-  // Confirmer une location
+  // --------------------------------------------------
+  // Confirm a rental (if this action is used separately)
+  // --------------------------------------------------
+
   confirm(r: RentalRequest): void {
     this.run(
       r,
       this.svc.confirm(r.id),
       'Location confirmée.'
     );
+  }
+
+  // --------------------------------------------------
+  // Stripe checkout
+  // --------------------------------------------------
+
+  pay(r: RentalRequest): void {
+    this.paying.set(r.id);
+
+    this.svc.checkout(r.id).subscribe({
+      next: c => {
+        window.location.href = c.checkout_url;
+      },
+      error: () => {
+        this.paying.set(null);
+        this.toast.show(
+          'Impossible de démarrer le paiement.',
+          true
+        );
+      }
+    });
   }
 }

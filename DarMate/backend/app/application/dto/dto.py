@@ -6,6 +6,7 @@ from typing import Any
 
 from app.domain.entities import entities as e
 from app.domain.entities.enums import RoleName
+from app.domain.services.pricing import Pricing
 
 
 @dataclass(frozen=True)
@@ -53,7 +54,6 @@ class CreatePropertyCmd:
     conditions: str | None = None
     available_from: date | None = None
     publish: bool = False
-    submit_for_review: bool = False
 
 
 @dataclass
@@ -86,24 +86,6 @@ class PropertyCard:
     city_name: str
     cover: str | None
     is_favorite: bool = False
-
-
-@dataclass
-class AdminUserView:
-    user: e.User
-    profile: e.UserProfile | None
-    roles: list[str]
-
-
-@dataclass
-class AdminPropertyView:
-    property: e.Property
-    owner_name: str
-    owner_email: str
-    city_name: str
-    category_name: str
-    images: list[e.PropertyImage]
-    rejection_reason: str | None = None
 
 
 @dataclass
@@ -144,6 +126,7 @@ class RentalRequestView:
     request: e.RentalRequest
     property_title: str
     applicant_label: str
+    pricing: Pricing | None = None
 
 
 @dataclass

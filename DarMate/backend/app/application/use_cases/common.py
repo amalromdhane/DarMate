@@ -37,6 +37,10 @@ class UserDirectory:
         u = self.users.get(user_id)
         return u.email.split("@")[0] if u else "Utilisateur"
 
+    def email_of(self, user_id: int) -> str | None:
+        u = self.users.get(user_id)
+        return u.email if u else None
+
     def require_active(self, user_id: int) -> e.User:
         u = self.users.get(user_id)
         if u is None or u.status != UserStatus.ACTIVE:

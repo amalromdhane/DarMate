@@ -1,12 +1,24 @@
+import logging
+from datetime import datetime, timezone
+
 from app.application.dto.dto import Actor, RentalRequestView
-from app.application.interfaces.services import UnitOfWork
+from app.application.interfaces.services import PaymentGateway, PaymentSessionInfo, UnitOfWork
 from app.application.use_cases.common import AuditService, NotificationService, UserDirectory
 from app.application.use_cases.properties import PropertyAccess
+from app.core.config import settings
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationFailedError
 from app.domain.entities import entities as e
 from app.domain.entities.enums import NotificationType, PropertyStatus, RentalStatus
 from app.domain.repositories import ports
+from app.domain.services.pricing import Pricing, compute_pricing
 from app.domain.services.rental_rules import ensure_transition
+
+logger = logging.getLogger("darmate.payment")
+
+
+def pricing_for(prop: e.Property) -> Pricing:
+    """Loyer + frais de service (SERVICE_FEE_PERCENT, 5 % par défaut), converti dans la devise Stripe."""
+    return compute_pricing(prop.price, settings.service_fee_percent, settings.dt_to_stripe_rate, settings.stripe_currency)
 
 
 class RentalAccess:
@@ -73,7 +85,7 @@ class RentalViews:
                 label = f"Groupe « {g.name} »" if g else "Groupe"
             else:
                 label = self.directory.name_of(r.applicant_user_id)
-            out.append(RentalRequestView(r, prop.title if prop else "", label))
+            out.append(RentalRequestView(r, prop.title if prop else "", label, pricing_for(prop) if prop else None))
         return out
 
 
@@ -128,23 +140,73 @@ class UpdateRentalStatus:
         return req
 
 
-class ConfirmRental:
-    """Confirme la location : demande -> CONFIRMED, logement -> RENTED, autres demandes rejetées (transaction unique)."""
+class StartRentalPayment:
+    """Le client confirme : on calcule loyer + 5 % de frais puis on ouvre une page de paiement Stripe Checkout."""
 
-    def __init__(self, access: RentalAccess, requests: ports.RentalRequestRepository, props: ports.PropertyRepository,
-                 notifications: NotificationService, audit: AuditService, uow: UnitOfWork) -> None:
-        self.access, self.requests, self.props, self.notifications, self.audit, self.uow = access, requests, props, notifications, audit, uow
+    def __init__(self, access: RentalAccess, requests: ports.RentalRequestRepository, directory: UserDirectory,
+                 gateway: PaymentGateway, audit: AuditService, uow: UnitOfWork) -> None:
+        self.access, self.requests, self.directory, self.gateway, self.audit, self.uow = access, requests, directory, gateway, audit, uow
 
-    def execute(self, actor: Actor, request_id: int) -> e.RentalRequest:
-        req, prop, is_owner, _ = self.access.load(actor, request_id)
-        if not is_owner:
-            raise ForbiddenError("Seul le propriétaire peut confirmer la location.")
+    def execute(self, actor: Actor, request_id: int) -> tuple[str, Pricing]:
+        req, prop, is_owner, is_participant = self.access.load(actor, request_id)
+        if is_owner or not is_participant:
+            raise ForbiddenError("Seul le demandeur peut confirmer et payer la location.")
         if req.status != RentalStatus.ACCEPTED:
-            raise ConflictError("Acceptez d'abord la demande avant de confirmer la location.")
+            raise ConflictError("Le propriétaire doit d'abord accepter votre demande.")
         if prop.status != PropertyStatus.AVAILABLE:
             raise ConflictError("Ce logement n'est plus disponible.")
+        pricing = pricing_for(prop)
+        if pricing.total_minor < 50:
+            raise ValidationFailedError("Montant trop faible pour un paiement par carte.")
+        base = settings.frontend_url.rstrip("/")
+        session = self.gateway.create_checkout_session(
+            rental_request_id=req.id, title=prop.title, rent_minor=pricing.rent_minor, fee_minor=pricing.fee_minor,
+            fee_percent=f"{settings.service_fee_percent.normalize():f}", currency=pricing.currency,
+            customer_email=self.directory.email_of(actor.id),
+            success_url=f"{base}/rental-requests?payment=success&request_id={req.id}",
+            cancel_url=f"{base}/rental-requests?payment=cancelled&request_id={req.id}")
+        req.stripe_session_id = session.id
+        req.service_fee, req.total_amount = pricing.fee_dt, pricing.total_dt
+        self.requests.update(req)
+        self.audit.log(actor.id, "rental.payment_started", "rental_request", req.id)
+        self.uow.commit()
+        return session.url, pricing
+
+
+class FinalizeRentalPayment:
+    """Appelé quand Stripe confirme le paiement (webhook ou vérification au retour) : demande -> CONFIRMED,
+    logement -> RENTED, autres demandes rejetées (transaction unique). Idempotent."""
+
+    def __init__(self, requests: ports.RentalRequestRepository, props: ports.PropertyRepository, gateway: PaymentGateway,
+                 notifications: NotificationService, audit: AuditService, uow: UnitOfWork) -> None:
+        self.requests, self.props, self.gateway, self.notifications, self.audit, self.uow = requests, props, gateway, notifications, audit, uow
+
+    def execute(self, paid: PaymentSessionInfo) -> e.RentalRequest | None:
+        if not paid.paid or paid.rental_request_id is None:
+            return None
+        req = self.requests.get(paid.rental_request_id)
+        # la session doit être CELLE que nous avons créée pour cette demande (on ne se fie pas aux seules métadonnées)
+        if req is None or req.stripe_session_id != paid.id:
+            logger.warning("Paiement %s ignoré : session inconnue pour la demande %s", paid.id, paid.rental_request_id)
+            return None
+        if req.status == RentalStatus.CONFIRMED:
+            return req  # déjà traité (webhook + retour navigateur, ou rejeu Stripe)
+        prop = self.props.get(req.property_id)
+        if req.status != RentalStatus.ACCEPTED or prop.status != PropertyStatus.AVAILABLE:
+            # argent encaissé mais location impossible (demande annulée entre-temps, logement loué à un autre) : remboursement
+            logger.error("Paiement %s reçu mais demande %s non confirmable (statut %s) : remboursement", paid.id, req.id, req.status)
+            if paid.payment_intent_id:
+                self.gateway.refund(paid.payment_intent_id)
+            for uid in self.requests.participant_ids(req):
+                self.notifications.notify(uid, NotificationType.RENTAL_RESPONSE, "Paiement remboursé",
+                                          f"« {prop.title} » n'est plus disponible : votre paiement est remboursé.", f"/rental-requests/{req.id}")
+            self.audit.log(None, "rental.payment_refunded", "rental_request", req.id)
+            self.uow.commit()
+            return req
         try:
             req.status = RentalStatus.CONFIRMED
+            req.stripe_payment_intent_id = paid.payment_intent_id
+            req.paid_at = datetime.now(timezone.utc).replace(tzinfo=None)
             self.requests.update(req)
             prop.status = PropertyStatus.RENTED
             self.props.update(prop)
@@ -153,12 +215,27 @@ class ConfirmRental:
                     self.notifications.notify(uid, NotificationType.RENTAL_RESPONSE, "Demande de location refusée",
                                               f"« {prop.title} » a été loué.", f"/rental-requests/{other.id}")
             for uid in self.requests.participant_ids(req):
-                self.notifications.notify(uid, NotificationType.RENTAL_RESPONSE, "Location confirmée",
+                self.notifications.notify(uid, NotificationType.RENTAL_RESPONSE, "Paiement reçu – location confirmée",
                                           f"Votre location de « {prop.title} » est confirmée. Vous pouvez laisser un avis.",
                                           f"/rental-requests/{req.id}")
-            self.audit.log(actor.id, "rental.confirm", "rental_request", req.id)
+            self.notifications.notify(prop.owner_id, NotificationType.RENTAL_RESPONSE, "Location payée et confirmée",
+                                      f"« {prop.title} » est loué : le paiement a été reçu.", f"/rental-requests/{req.id}")
+            self.audit.log(None, "rental.paid", "rental_request", req.id)
             self.uow.commit()
         except Exception:
             self.uow.rollback()
             raise
+        return req
+
+
+class SyncRentalPayment:
+    """Au retour de Stripe, le navigateur demande l'état : on interroge Stripe (pas de confiance au navigateur)."""
+
+    def __init__(self, access: RentalAccess, gateway: PaymentGateway, finalize: FinalizeRentalPayment) -> None:
+        self.access, self.gateway, self.finalize = access, gateway, finalize
+
+    def execute(self, actor: Actor, request_id: int) -> e.RentalRequest:
+        req = self.access.load(actor, request_id)[0]
+        if req.status == RentalStatus.ACCEPTED and req.stripe_session_id:
+            req = self.finalize.execute(self.gateway.retrieve_session(req.stripe_session_id)) or req
         return req
