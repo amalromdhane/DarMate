@@ -190,6 +190,7 @@ resource "aws_launch_template" "frontend" {
     }
     NGINX
     rm -f /etc/nginx/conf.d/default.conf || true
+    setsebool -P httpd_can_network_connect 1 || true
 
     systemctl enable --now nginx
   EOF
@@ -220,7 +221,7 @@ resource "aws_launch_template" "backend" {
   user_data = base64encode(<<-EOF
     #!/bin/bash
     set -euxo pipefail
-    dnf install -y python3 python3-pip git nginx mariadb105 amazon-cloudwatch-agent || dnf install -y python3 python3-pip git nginx mariadb105
+    dnf install -y python3.11 python3.11-pip git nginx mariadb105 amazon-cloudwatch-agent || dnf install -y python3.11 python3.11-pip git nginx mariadb105
 
     git clone --depth 1 "${var.repo_url}" /opt/darmate
 
@@ -232,7 +233,7 @@ resource "aws_launch_template" "backend" {
     fi
 
     cd "$BACK_DIR"
-    python3 -m venv .venv
+    python3.11 -m venv .venv
     .venv/bin/pip install --upgrade pip
     .venv/bin/pip install -r requirements.txt boto3
 
@@ -263,8 +264,9 @@ resource "aws_launch_template" "backend" {
     ADMIN_PASSWORD=change_me_Admin1
     ENVEOF
 
-    # Migration & seed idempotents sur RDS
-    .venv/bin/alembic upgrade head || ( [ -f "$DB_SQL" ] && mysql -h "${var.db_address}" -u "${var.db_username}" -p"${var.db_password}" "${var.db_name}" < "$DB_SQL" ) || true
+    # Migration & seed idempotents sur RDS (delai aleatoire pour eviter conflit entre 2 instances)
+    sleep $((RANDOM % 8))
+    .venv/bin/alembic upgrade head || ( [ -f "$DB_SQL" ] && mysql -h "${var.db_address}" -u "${var.db_username}" -p"${var.db_password}" "${var.db_name}" < "$DB_SQL" && .venv/bin/alembic stamp head ) || true
     .venv/bin/python -m app.scripts.seed || true
 
     cat << UNIT > /etc/systemd/system/darmate-backend.service
@@ -302,6 +304,7 @@ resource "aws_launch_template" "backend" {
     }
     NGINX
     rm -f /etc/nginx/conf.d/default.conf || true
+    setsebool -P httpd_can_network_connect 1 || true
 
     # Configuration CloudWatch Logs Agent si installe
     if [ -x /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl ]; then
