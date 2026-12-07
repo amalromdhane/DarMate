@@ -1,0 +1,18 @@
+<div class="row no-print"><a routerLink="/receipts">← Retour aux reçus</a><button (click)="print()">Imprimer</button></div>
+@if (r(); as r) {
+  <div class="card receipt">
+    <h1>Reçu de paiement</h1>
+    <p class="num-recu">{{ r.receipt_number }}</p>
+    <dl>
+      <dt>Date et heure du paiement</dt><dd>{{ r.paid_at | date:'dd/MM/yyyy HH:mm:ss' }}</dd>
+      <dt>Payeur</dt><dd>{{ r.payer_name }} <small>(n° {{ r.payer_id }})</small></dd>
+      <dt>Propriétaire</dt><dd>{{ r.owner_name }} <small>(n° {{ r.owner_id }})</small></dd>
+      <dt>Annonce</dt><dd><a [routerLink]="['/properties', r.property_id]">{{ r.property_title }}</a></dd>
+      <dt>Demande de location</dt><dd>n° {{ r.rental_request_id }}</dd>
+      <dt>Montant payé</dt><dd class="total">{{ r.amount | number:'1.2-2' }} {{ r.currency }}</dd>
+      <dt>Dont frais de service</dt><dd>{{ r.service_fee | number:'1.2-2' }} {{ r.currency }}</dd>
+      <dt>Montant hors frais</dt><dd>{{ net(r) | number:'1.2-2' }} {{ r.currency }}</dd>
+      @if (r.stripe_payment_intent_id) { <dt>Référence de paiement</dt><dd><code>{{ r.stripe_payment_intent_id }}</code></dd> }
+    </dl>
+  </div>
+} @else if (notFound()) { <p>Reçu introuvable.</p> }

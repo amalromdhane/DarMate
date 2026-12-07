@@ -186,11 +186,6 @@ def mine(status: PropertyStatus | None = None, page: int = Query(1, ge=1), size:
     return PageOut(items=[mappers.card_out(i) for i in p.items], total=p.total, page=p.page, size=p.size)
 
 
-@router.get("/properties/mine/stats", dependencies=[Depends(require_owner)])
-def my_stats(actor: Actor = Depends(get_current_actor), usecase: uc.OwnerStats = Depends(provide(uc.OwnerStats))):
-    return usecase.execute(actor)
-
-
 @router.post("/properties", response_model=s.PropertyOut, status_code=201)
 def create(body: s.PropertyIn, actor: Actor = Depends(get_current_actor), usecase: uc.CreateProperty = Depends(provide(uc.CreateProperty))):
     return usecase.execute(actor, CreatePropertyCmd(**body.model_dump()))   # le use case exige le rôle OWNER
@@ -198,7 +193,7 @@ def create(body: s.PropertyIn, actor: Actor = Depends(get_current_actor), usecas
 
 @router.get("/properties/{property_id}", response_model=s.PropertyDetailOut)
 def detail(property_id: int, actor: Actor | None = Depends(get_optional_actor), usecase: uc.GetProperty = Depends(provide(uc.GetProperty))):
-    return mappers.detail_out(usecase.execute(property_id, actor.id if actor else None, is_admin=actor.is_admin if actor else False))
+    return mappers.detail_out(usecase.execute(property_id, actor.id if actor else None))
 
 
 @router.put("/properties/{property_id}", response_model=s.PropertyOut)

@@ -114,6 +114,21 @@ class RentalRequestOut(BaseModel):
     desired_move_in: date | None
     status: RentalStatus
     created_at: datetime | None
+    # prix : loyer + frais de service (en €) et montant débité par Stripe
+    rent_amount: Decimal | None = None
+    service_fee: Decimal | None = None
+    total_amount: Decimal | None = None
+    service_fee_percent: Decimal | None = None
+    charge_currency: str | None = None
+    charge_total: Decimal | None = None
+    paid_at: datetime | None = None
+
+
+class CheckoutOut(BaseModel):
+    checkout_url: str
+    rent_amount: Decimal
+    service_fee: Decimal
+    total_amount: Decimal
 
 
 class SlotIn(BaseModel):

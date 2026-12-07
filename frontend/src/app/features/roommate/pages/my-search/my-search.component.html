@@ -31,8 +31,8 @@
     </label>
 
     <div class="row">
-      <label>Budget min (DT) <input type="number" min="0" formControlName="budget_min" /></label>
-      <label>Budget max (DT) <input type="number" min="0" formControlName="budget_max" /></label>
+      <label>Budget min (€) <input type="number" min="0" formControlName="budget_min" /></label>
+      <label>Budget max (€) <input type="number" min="0" formControlName="budget_max" /></label>
     </div>
     @if (!budgetOk()) { <p class="err">Le minimum doit être inférieur au maximum.</p> }
 

@@ -29,8 +29,8 @@ Thumbs.db
 logs/
 **/backend/uploads/*
 
+# Terraform
 *.tfstate
 *.tfstate.*
 .terraform/
 *.tfvars
-

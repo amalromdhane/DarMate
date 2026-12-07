@@ -387,6 +387,11 @@ CREATE TABLE rental_request (
     status VARCHAR(20) NOT NULL, 
     created_at DATETIME NOT NULL DEFAULT (CURRENT_TIMESTAMP), 
     updated_at DATETIME NOT NULL DEFAULT (CURRENT_TIMESTAMP), 
+    stripe_session_id VARCHAR(255), 
+    stripe_payment_intent_id VARCHAR(255), 
+    service_fee NUMERIC(10, 2), 
+    total_amount NUMERIC(10, 2), 
+    paid_at DATETIME, 
     PRIMARY KEY (id), 
     CONSTRAINT ck_rental_single_applicant CHECK ((applicant_user_id IS NOT NULL) <> (group_id IS NOT NULL)), 
     FOREIGN KEY(applicant_user_id) REFERENCES user (id) ON DELETE RESTRICT, 
@@ -400,6 +405,8 @@ CREATE INDEX ix_rental_request_applicant_user_id ON rental_request (applicant_us
 CREATE INDEX ix_rental_request_group_id ON rental_request (group_id);
 
 CREATE INDEX ix_rental_request_property_id ON rental_request (property_id);
+
+CREATE INDEX ix_rental_request_stripe_session_id ON rental_request (stripe_session_id);
 
 CREATE TABLE message_attachment (
     id BIGINT NOT NULL AUTO_INCREMENT, 

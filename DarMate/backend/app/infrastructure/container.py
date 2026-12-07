@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.application.interfaces import services as sp
 from app.domain.repositories import ports as rp
 from app.infrastructure.external_services.realtime import manager
+from app.infrastructure.external_services.stripe_gateway import StripePaymentGateway
 from app.infrastructure.external_services.services import (
     Argon2PasswordHasher, ConsoleEmailSender, JwtTokenService, LocalFileStorage, SqlUnitOfWork,
 )
@@ -54,6 +55,7 @@ _SINGLETONS: dict[type, Any] = {
     sp.FileStorage: None,  # créé paresseusement (dépend de la config)
     sp.EmailSender: ConsoleEmailSender(),
     sp.RealtimePublisher: manager,
+    sp.PaymentGateway: StripePaymentGateway(),
 }
 
 
