@@ -49,13 +49,13 @@ resource "aws_lb_target_group" "backend" {
   target_type = "instance"
 
   health_check {
-    path                = "/api/health"
+    path                = "/api/v1/health"
     protocol            = "HTTP"
     matcher             = "200"
     interval            = 15
     timeout             = 5
     healthy_threshold   = 2
-    unhealthy_threshold = 2
+    unhealthy_threshold = 3
   }
 
   tags = { Name = "${var.project_name}-tg-back" }
@@ -79,7 +79,7 @@ resource "aws_lb_listener_rule" "api_to_backend" {
 
   condition {
     path_pattern {
-      values = ["/api/*"]
+      values = ["/api/*", "/media/*"]
     }
   }
 
@@ -105,19 +105,52 @@ resource "aws_launch_template" "frontend" {
     http_tokens = "required"
   }
 
-  # Script exécuté au démarrage de chaque instance
+  # Script exécuté au démarrage de chaque instance Frontend
   user_data = base64encode(<<-EOF
     #!/bin/bash
-    dnf install -y httpd
+    set -euxo pipefail
+    dnf install -y nginx git nodejs npm
 
-    # Récupération des métadonnées via IMDSv2
-    TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" \
-      -H "X-aws-ec2-metadata-token-ttl-seconds: 300")
+    # Swap 1 Go pour eviter OOM lors du build Angular sur t3.micro
+    if [ ! -f /swapfile ]; then
+      dd if=/dev/zero of=/swapfile bs=1M count=1024
+      chmod 600 /swapfile
+      mkswap /swapfile
+      swapon /swapfile
+    fi
+
+    TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 300")
     META="http://169.254.169.254/latest/meta-data"
     AZ_NAME=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" $META/placement/availability-zone)
     INSTANCE_ID=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" $META/instance-id)
 
-    cat <<HTML > /var/www/html/index.html
+    BUILT=false
+    if git clone --depth 1 "${var.repo_url}" /opt/darmate; then
+      FRONT_DIR=""
+      if [ -f /opt/darmate/DarMate/frontend/package.json ]; then
+        FRONT_DIR="/opt/darmate/DarMate/frontend"
+      elif [ -f /opt/darmate/frontend/package.json ]; then
+        FRONT_DIR="/opt/darmate/frontend"
+      fi
+
+      if [ -n "$FRONT_DIR" ]; then
+        cd "$FRONT_DIR"
+        if npm install --no-audit --no-fund && npx ng build --configuration production; then
+          DIST_DIR=$(find dist -type d -name browser | head -n 1)
+          if [ -z "$DIST_DIR" ]; then
+            DIST_DIR=$(find dist -maxdepth 2 -mindepth 1 -type d | head -n 1)
+          fi
+          if [ -n "$DIST_DIR" ]; then
+            rm -rf /usr/share/nginx/html/*
+            cp -r "$DIST_DIR"/* /usr/share/nginx/html/
+            BUILT=true
+          fi
+        fi
+      fi
+    fi
+
+    if [ "$BUILT" = "false" ]; then
+      cat <<HTML > /usr/share/nginx/html/index.html
     <!DOCTYPE html>
     <html>
     <head>
@@ -135,17 +168,30 @@ resource "aws_launch_template" "frontend" {
     <body>
       <div class="card">
         <h1>DarMate</h1>
-        <p><span class="badge-front">FRONTEND</span> Couche présentation</p>
+        <p><span class="badge-front">FRONTEND</span> Couche presentation</p>
         <hr style="border-color: #334155;">
         <div class="row">Instance ID : <span class="val">$${INSTANCE_ID}</span></div>
-        <div class="row">Zone de Disponibilité : <span class="val">$${AZ_NAME}</span></div>
+        <div class="row">Zone de Disponibilite : <span class="val">$${AZ_NAME}</span></div>
       </div>
     </body>
     </html>
     HTML
+    fi
 
-    systemctl start httpd
-    systemctl enable httpd
+    cat << 'NGINX' > /etc/nginx/conf.d/darmate.conf
+    server {
+        listen 80 default_server;
+        root /usr/share/nginx/html;
+        index index.html;
+
+        location / {
+            try_files $uri $uri/ /index.html;
+        }
+    }
+    NGINX
+    rm -f /etc/nginx/conf.d/default.conf || true
+
+    systemctl enable --now nginx
   EOF
   )
 
@@ -173,51 +219,115 @@ resource "aws_launch_template" "backend" {
 
   user_data = base64encode(<<-EOF
     #!/bin/bash
-    dnf install -y httpd
+    set -euxo pipefail
+    dnf install -y python3 python3-pip git nginx mariadb105 amazon-cloudwatch-agent || dnf install -y python3 python3-pip git nginx mariadb105
 
-    TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" \
-      -H "X-aws-ec2-metadata-token-ttl-seconds: 300")
-    META="http://169.254.169.254/latest/meta-data"
-    AZ_NAME=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" $META/placement/availability-zone)
-    INSTANCE_ID=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" $META/instance-id)
+    git clone --depth 1 "${var.repo_url}" /opt/darmate
 
-    # Endpoint /api/health utilisé par le Health Check de l'ALB
-    mkdir -p /var/www/html/api
-    echo "OK" > /var/www/html/api/health
+    BACK_DIR="/opt/darmate/backend"
+    DB_SQL="/opt/darmate/database/schema.sql"
+    if [ -d /opt/darmate/DarMate/backend ]; then
+      BACK_DIR="/opt/darmate/DarMate/backend"
+      DB_SQL="/opt/darmate/DarMate/database/schema.sql"
+    fi
 
-    cat <<JSON > /var/www/html/api/index.html
-    { "service": "darmate-backend", "instance": "$${INSTANCE_ID}", "az": "$${AZ_NAME}", "status": "running" }
-    JSON
+    cd "$BACK_DIR"
+    python3 -m venv .venv
+    .venv/bin/pip install --upgrade pip
+    .venv/bin/pip install -r requirements.txt boto3
 
-    cat <<HTML > /var/www/html/index.html
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="utf-8">
-      <title>DarMate — Backend</title>
-      <style>
-        body { font-family: 'Segoe UI', Arial, sans-serif; background: #0f172a; color: #f8fafc; padding: 40px; }
-        .card { background: #1e293b; border-radius: 12px; padding: 30px; max-width: 650px; margin: auto; border: 1px solid #334155; }
-        h1 { color: #38bdf8; margin-top: 0; }
-        .badge-back { background: #16a34a; color: white; padding: 6px 14px; border-radius: 6px; font-weight: bold; }
-        .row { margin: 15px 0; font-size: 16px; }
-        .val { color: #facc15; font-family: monospace; font-weight: bold; }
-      </style>
-    </head>
-    <body>
-      <div class="card">
-        <h1>DarMate</h1>
-        <p><span class="badge-back">BACKEND</span> Couche applicative — Réseau privé</p>
-        <hr style="border-color: #334155;">
-        <div class="row">Instance ID : <span class="val">$${INSTANCE_ID}</span></div>
-        <div class="row">Zone de Disponibilité : <span class="val">$${AZ_NAME}</span></div>
-      </div>
-    </body>
-    </html>
-    HTML
+    cat << 'ENVEOF' > "$BACK_DIR/.env"
+    APP_NAME=DarMate API
+    ENVIRONMENT=production
+    DB_HOST=${var.db_address}
+    DB_PORT=3306
+    DB_USER=${var.db_username}
+    DB_PASSWORD=${var.db_password}
+    DB_NAME=${var.db_name}
+    JWT_SECRET_KEY=${var.jwt_secret_key}
+    JWT_ALGORITHM=HS256
+    ACCESS_TOKEN_EXPIRE_MINUTES=15
+    REFRESH_TOKEN_EXPIRE_DAYS=7
+    COOKIE_SECURE=false
+    COOKIE_SAMESITE=lax
+    RATE_LIMIT_ENABLED=true
+    CORS_ORIGINS=["http://${aws_lb.main.dns_name}"]
+    FRONTEND_URL=http://${aws_lb.main.dns_name}
+    UPLOAD_DIR=uploads
+    STORAGE_BACKEND=s3
+    S3_BUCKET_NAME=${var.s3_bucket_name}
+    AWS_REGION=${var.aws_region}
+    EMAIL_BACKEND=${var.ses_sender_email != "" ? "ses" : "console"}
+    SES_SENDER_EMAIL=${var.ses_sender_email}
+    ADMIN_EMAIL=admin@darmate.local
+    ADMIN_PASSWORD=change_me_Admin1
+    ENVEOF
 
-    systemctl start httpd
-    systemctl enable httpd
+    # Migration & seed idempotents sur RDS
+    .venv/bin/alembic upgrade head || ( [ -f "$DB_SQL" ] && mysql -h "${var.db_address}" -u "${var.db_username}" -p"${var.db_password}" "${var.db_name}" < "$DB_SQL" ) || true
+    .venv/bin/python -m app.scripts.seed || true
+
+    cat << UNIT > /etc/systemd/system/darmate-backend.service
+    [Unit]
+    Description=DarMate FastAPI Backend
+    After=network.target
+
+    [Service]
+    User=root
+    WorkingDirectory=$BACK_DIR
+    ExecStart=$BACK_DIR/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+    Restart=always
+    StandardOutput=append:/var/log/darmate-backend.log
+    StandardError=append:/var/log/darmate-backend.log
+
+    [Install]
+    WantedBy=multi-user.target
+    UNIT
+
+    cat << 'NGINX' > /etc/nginx/conf.d/darmate-api.conf
+    server {
+        listen 80 default_server;
+        client_max_body_size 15M;
+
+        location / {
+            proxy_pass http://127.0.0.1:8000;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection "upgrade";
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+        }
+    }
+    NGINX
+    rm -f /etc/nginx/conf.d/default.conf || true
+
+    # Configuration CloudWatch Logs Agent si installe
+    if [ -x /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl ]; then
+      cat << CWCFG > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+    {
+      "logs": {
+        "logs_collected": {
+          "files": {
+            "collect_list": [
+              {
+                "file_path": "/var/log/darmate-backend.log",
+                "log_group_name": "${var.backend_log_group_name}",
+                "log_stream_name": "{instance_id}"
+              }
+            ]
+          }
+        }
+      }
+    }
+    CWCFG
+      /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -s -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json || true
+    fi
+
+    systemctl daemon-reload
+    systemctl enable --now darmate-backend
+    systemctl enable --now nginx
   EOF
   )
 
