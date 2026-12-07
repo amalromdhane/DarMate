@@ -68,8 +68,8 @@ export class AuthService {
 
   /** Page d'accueil selon le rôle */
   readonly homeUrl = computed(() =>
-    this.isAdmin() ? '/admin' : this.isOwner() ? '/properties/mine' : '/properties'
-  );
+  this.isAdmin() ? '/admin' : '/home'
+);
 
   get token(): string | null { return this._token(); }
 

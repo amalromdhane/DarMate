@@ -28,6 +28,13 @@ export const routes: Routes = [
   { path: 'profile', canActivate: [authGuard], loadChildren: () => import('./features/profile/profile.routes').then(m => m.PROFILE_ROUTES) },
   { path: 'roommates', canActivate: [authGuard], loadChildren: () => import('./features/roommate/roommate.routes').then(m => m.ROOMMATE_ROUTES) },
   { path: 'admin', canActivate: [authGuard, adminGuard], loadChildren: () => import('./features/admin/admin.routes').then(m => m.ADMIN_ROUTES) },
+  {
+    path: 'home',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/home/pages/home/home.component')
+        .then(m => m.HomeComponent)
+  },
   { path: '**', redirectTo: './features/home/pages/home/home.component' },
-  
+
 ];
