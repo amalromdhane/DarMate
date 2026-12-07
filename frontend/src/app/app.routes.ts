@@ -37,5 +37,6 @@ export const routes: Routes = [
   loadChildren: () => import('./features/roommate/roommate.routes').then(m => m.ROOMMATE_ROUTES)
 },
   { path: 'admin', canActivate: [authGuard, adminGuard], loadChildren: () => import('./features/admin/admin.routes').then(m => m.ADMIN_ROUTES) },
-  { path: '**', redirectTo: 'properties' },
+  { path: '**', redirectTo: './features/home/pages/home/home.component' },
+
 ];
