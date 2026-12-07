@@ -32,8 +32,6 @@ export class PropertyFormComponent implements OnInit, OnDestroy {
     if (id) this.svc.get(+id).subscribe(p => {
       this.form.patchValue({
         title: p.title, description: p.description ?? '', price: p.price, rooms: p.rooms ?? 1, surface_m2: p.surface_m2 ?? null,
-        city_id: (p as unknown as { city_id?: number }).city_id ?? 0,
-        category_id: (p as unknown as { category_id?: number }).category_id ?? 0,
         address: p.address ?? '', conditions: p.conditions ?? '', available_from: p.available_from ?? '',
         coliving_allowed: !!p.coliving_allowed, max_roommates: p.max_roommates ?? 1,
       });
@@ -72,27 +70,17 @@ export class PropertyFormComponent implements OnInit, OnDestroy {
     });
   }
 
-  submit(submitForReview = true): void {
+  submit(): void {
     if (this.form.invalid) { this.form.markAllAsTouched(); this.toast.show('Complétez les champs obligatoires (ville et type compris).', true); return; }
     if (this.totalImages() > this.max) { this.toast.show(`Maximum ${this.max} photos par annonce.`, true); return; }
     const v = this.form.getRawValue();
     const body: PropertyPayload = {
       ...v, city_id: +v.city_id, category_id: +v.category_id,
       available_from: v.available_from || null, max_roommates: v.coliving_allowed ? v.max_roommates : 1,
-      submit_for_review: !this.id() && submitForReview,
     };
     const id = this.id();
     (id ? this.svc.update(+id, body) : this.svc.create(body)).pipe(
-      switchMap(p => {
-        const up = from(this.files()).pipe(concatMap(f => this.svc.addImage(p.id, f)), toArray());
-        if (id && submitForReview) {
-          return up.pipe(switchMap(() => this.svc.setStatus(p.id, 'PENDING')));
-        }
-        return up;
-      }),
-    ).subscribe(() => {
-      this.toast.show(submitForReview ? 'Annonce soumise pour validation.' : 'Annonce enregistrée.');
-      this.router.navigate(['/properties/mine']);
-    });
+      switchMap(p => from(this.files()).pipe(concatMap(f => this.svc.addImage(p.id, f)), toArray())),
+    ).subscribe(() => { this.toast.show('Annonce enregistrée.'); this.router.navigate(['/properties/mine']); });
   }
 }

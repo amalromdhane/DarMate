@@ -232,6 +232,12 @@ class RentalRequest:
     desired_move_in: date | None = None
     status: RentalStatus = RentalStatus.PENDING
     created_at: datetime | None = None
+    # --- paiement Stripe ---
+    stripe_session_id: str | None = None
+    stripe_payment_intent_id: str | None = None
+    service_fee: Decimal | None = None    # frais de service (€)
+    total_amount: Decimal | None = None   # loyer + frais (€)
+    paid_at: datetime | None = None
 
 
 @dataclass(**_E)

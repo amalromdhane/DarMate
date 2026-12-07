@@ -1,101 +1,176 @@
+/* footer{text-align:center;padding:1.5rem;color:var(--mut);border-top:1px solid var(--line)} */
+
+/* ============================================================
+   FOOTER – Design moderne, dégradé bleu/cyan & interactif
+   ============================================================ */
+
+:host {
+  display: block;
+  /* Reprend les couleurs de votre bouton */
+  --grad-start: #0e8c82; /* Vert/Cyan profond */
+  --grad-end: #1d4ed8;   /* Bleu vif */
+  --gradient: linear-gradient(120deg, var(--grad-start) 0%, #1e6b94 40%, var(--grad-end) 100%);
+  
+  --text-light: rgba(255, 255, 255, 0.85);
+  --text-hover: #ffffff;
+  --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
 footer {
-  /* 🎨 Le dégradé exact de l'image : Vert sarcelle vers Bleu Océan */
-  background: linear-gradient(135deg, #217a6f 0%, #2d6e99 100%);
-  color: #ffffff;
-  padding: 80px 24px 32px;
-  border-top: none; /* On retire la bordure pour un effet plus propre */
   position: relative;
+  background: var(--gradient);
+  color: var(--text-light);
+  padding: 3rem 1.5rem 1.5rem;
+  margin-top: 4rem;
+  overflow: hidden;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  box-shadow: 0 -10px 30px -10px rgba(29, 78, 216, 0.3);
 }
 
-/* Optionnel : un effet de lumière subtil en haut du footer pour le faire "briller" */
+/* Effet lumineux décoratif dans le fond */
 footer::before {
-  content: "";
+  content: '';
   position: absolute;
-  top: 0; left: 0; right: 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+  top: -50%;
+  right: -10%;
+  width: 400px;
+  height: 400px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.15) 0%, transparent 70%);
+  border-radius: 50%;
+  pointer-events: none;
 }
 
-.in {
+/* Conteneur principal */
+.footer-content {
   max-width: 1200px;
   margin: 0 auto;
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
-  gap: 64px;
-  padding-bottom: 64px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.15); /* Ligne de séparation plus lumineuse */
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2rem;
+  position: relative;
+  z-index: 1;
 }
 
-/* --- Brand --- */
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 1.4rem;
-  font-weight: 500;
+/* ===================== MARQUE ===================== */
+.footer-brand h3 {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 800;
   color: #fff;
-  margin-bottom: 20px;
-  text-decoration: none;
+  letter-spacing: -0.03em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
 }
-.brand .logo {
+
+.footer-brand p {
+  margin: 0.3rem 0 0;
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+/* ===================== LIENS ===================== */
+.footer-links {
+  display: flex;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.footer-links a {
+  color: var(--text-light);
+  text-decoration: none;
+  font-size: 0.95rem;
+  font-weight: 500;
+  position: relative;
+  padding: 0.2rem 0;
+  transition: var(--transition);
+}
+
+/* Animation du soulignement au survol */
+.footer-links a::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: 0%;
+  height: 2px;
+  background: #fff;
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+
+.footer-links a:hover {
+  color: var(--text-hover);
+  transform: translateY(-2px);
+}
+
+.footer-links a:hover::after {
+  width: 100%;
+}
+
+/* ===================== BOUTON RETOUR EN HAUT ===================== */
+.scroll-top {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.15); /* Fond semi-transparent pour le logo */
-  color: #fff;
+  cursor: pointer;
+  transition: var(--transition);
+  backdrop-filter: blur(4px);
 }
-.brand b { font-weight: 800; }
 
-.about p {
-  color: rgba(255, 255, 255, 0.85); /* Texte très clair mais lisible */
-  line-height: 1.7;
-  font-size: 15px;
-  max-width: 320px;
+.scroll-top:hover {
+  background: rgba(255, 255, 255, 0.25);
+  border-color: #fff;
+  transform: translateY(-4px);
+  box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.3);
+}
+
+.scroll-top:active {
+  transform: translateY(-1px) scale(0.95);
+}
+
+/* ===================== COPYRIGHT ===================== */
+.footer-bottom {
+  max-width: 1200px;
+  margin: 2.5rem auto 0;
+  padding-top: 1.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+  text-align: center;
+  position: relative;
+  z-index: 1;
+}
+
+.footer-bottom p {
   margin: 0;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.65);
+  letter-spacing: 0.02em;
 }
 
-/* --- Liens --- */
-.footer-links h4 {
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: rgba(255, 255, 255, 0.6); /* Un peu plus discret */
-  margin: 0 0 24px;
+.footer-bottom strong {
+  color: #fff;
   font-weight: 600;
 }
-.footer-links a {
-  display: block;
-  color: rgba(255, 255, 255, 0.9);
-  text-decoration: none;
-  font-size: 15px;
-  margin-bottom: 14px;
-  transition: color 0.2s, transform 0.2s;
-}
-.footer-links a:hover {
-  color: #ffffff;
-  transform: translateX(4px); /* Petit effet de glissement au survol */
-}
 
-/* --- Bottom --- */
-.bottom {
-  max-width: 1200px;
-  margin: 32px auto 0;
-  text-align: center;
-}
-.copy {
-  color: rgba(255, 255, 255, 0.6);
-  font-size: 14px;
-  margin: 0;
-}
-
-/* Responsive */
+/* ===================== RESPONSIVE ===================== */
 @media (max-width: 768px) {
-  .in {
-    grid-template-columns: 1fr;
-    gap: 40px;
-    padding-bottom: 40px;
+  .footer-content {
+    flex-direction: column;
+    text-align: center;
+    gap: 1.5rem;
   }
-  .about p { max-width: 100%; }
+
+  .footer-links {
+    justify-content: center;
+    gap: 1rem;
+  }
+
+  .scroll-top {
+    margin-top: 0.5rem;
+  }
 }

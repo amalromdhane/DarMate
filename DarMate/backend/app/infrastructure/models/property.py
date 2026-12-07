@@ -30,7 +30,6 @@ class PropertyModel(Base):
     conditions: Mapped[str | None] = mapped_column(Text)
     available_from: Mapped[date | None] = mapped_column(Date)
     status: Mapped[PropertyStatus] = mapped_column(Enum(PropertyStatus, native_enum=False, length=20), default=PropertyStatus.DRAFT)
-    rejection_reason: Mapped[str | None] = mapped_column(Text)
     view_count: Mapped[int] = mapped_column(Integer, default=0)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = created()

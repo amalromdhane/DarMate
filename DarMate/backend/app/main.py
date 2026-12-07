@@ -65,11 +65,8 @@ async def validation_handler(_: Request, exc: RequestValidationError):
 
 @app.exception_handler(Exception)
 async def unhandled_handler(_: Request, exc: Exception):
-    logger.exception("Erreur non gérée")
-    body = {"detail": "Une erreur interne est survenue. Réessayez plus tard."}
-    if not settings.is_production:
-        body["debug"] = f"{type(exc).__name__}: {exc}"
-    return JSONResponse(body, status_code=500)
+    logger.exception("Erreur non gérée")  # détails uniquement dans les logs
+    return JSONResponse({"detail": "Une erreur interne est survenue. Réessayez plus tard."}, status_code=500)
 
 
 # Seules les photos d'annonces (public/) sont servies statiquement ; private/ ne l'est jamais.

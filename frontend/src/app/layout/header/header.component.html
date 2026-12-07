@@ -1,20 +1,41 @@
-<!-- <header class="bar">
-  <a class="brand" routerLink="/" (click)="open.set(false)">
-    <span class="logo"><app-icon name="home" [size]="18" /></span>Dar<b>Mate</b>
-  </a>
-
-  <button type="button" class="burger" [class.x]="open()" (click)="open.set(!open())" aria-label="Menu" [attr.aria-expanded]="open()">
-    <span></span><span></span><span></span>
-  </button>
-
-  <nav [class.show]="open()" (click)="open.set(false)">
-    <a href="#logements" (click)="scrollToSection($event, 'logements')">Acceuil</a>
+<header class="site-header">
+  <div class="header-inner">
 
 
-     @if (auth.isLoggedIn()) {
+    <a class="brand" routerLink="/" (click)="closeAll()">
+      <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M3 11l9-8 9 8v9a2 2 0 0 1-2 2h-4v-6H9v6H5a2 2 0 0 1-2-2z" />
+      </svg>
+      <span>Dar<strong>Mate</strong></span>
+    </a>
+
+
+    <button class="menu-toggle" (click)="toggleMobile()" aria-label="Menu">
+      @if (!mobileOpen()) {
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M4 7h16M4 12h16M4 17h16" />
+      </svg>
+      } @else {
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M6 6l12 12M18 6L6 18" />
+      </svg>
+      }
+    </button>
+
+
+
+    <nav class="nav" [class.open]="mobileOpen()">
+
+
+      <!-- Logements : tous les utilisateurs -->
+
+
+      @if (auth.isLoggedIn()) {
       @if (auth.isSeeker()) {
 
-    
+      <a routerLink="/properties" routerLinkActive="on" (click)="closeAll()">
+        Logements
+      </a>
 
       <a routerLink="/favorites" routerLinkActive="on" (click)="closeAll()">
         Favoris
@@ -23,10 +44,11 @@
       <a routerLink="/rental-requests" routerLinkActive="on" (click)="closeAll()">
         Mes demandes
       </a>
-      <a routerLink="/roommates" routerLinkActive="on" (click)="closeAll()">Colocataires</a>
+      <a routerLink="/roommates" routerLinkActive="on" (click)="closeMobile()">Colocataires</a>
       }
-    
-       @if (auth.isOwner()) {
+
+      <!-- PROPRIÉTAIRE -->
+      @if (auth.isOwner()) {
       <a routerLink="/properties/new" routerLinkActive="on" (click)="closeAll()">
         Publier
       </a>
@@ -40,31 +62,25 @@
       </a>
       }
 
-      
-     @if (auth.isSeeker() || auth.isOwner()) {
-       <a routerLink="/messages" routerLinkActive="on" (click)="closeAll()">
-          Messages
-       </a>
+      <!-- COMMUN SEEKER + OWNER -->
+      @if (auth.isSeeker() || auth.isOwner()) {
+      <a routerLink="/messages" routerLinkActive="on" (click)="closeAll()">
+        Messages
+      </a>
 
-       <a
-  routerLink="/notifications"
-  routerLinkActive="on"
-  class="notification-link"
-  aria-label="Notifications"
-  title="Notifications"
-  (click)="closeAll()">
-  <span aria-hidden="true">&#128276;</span>
-</a>
+      <a routerLink="/notifications" routerLinkActive="on" (click)="closeAll()">
+        Notifications
+      </a>
+      }
 
-}
-
-
+      <!-- ADMIN UNIQUEMENT -->
       @if (auth.isAdmin()) {
       <a routerLink="/admin" routerLinkActive="on" (click)="closeAll()">
         Administration
       </a>
       }
-      
+
+      <!-- PROFIL : tous les utilisateurs connectés -->
       <div class="user-menu">
         <button type="button" class="user-btn" (click)="toggleUserMenu()">
           Mon compte
@@ -76,84 +92,24 @@
             Mon profil
           </a>
 
-          <button type="button" class="danger" (click)="auth.logout()">
-  Se déconnecter
-</button>
+          <button type="button" class="danger" (click)="logout()">
+            Se déconnecter
+          </button>
         </div>
         }
       </div>
-      <button type="button" class="out" (click)="auth.logout()">Déconnexion</button>
-    } @else {
-      
-      <a href="#about" (click)="scrollToSection($event, 'about')">À propos</a>
-      <a href="#contact" (click)="scrollToSection($event, 'contact')">Contact</a>
-      <a routerLink="/auth/login" routerLinkActive="on">Se connecter</a>
-      <a class="cta" routerLink="/auth/register">Créer un compte</a>
-    }
-  </nav>
-</header>   -->
 
-<header class="bar">
-  <a class="brand" routerLink="/" (click)="closeAll()">
-    <span class="logo"><app-icon name="home" [size]="18" /></span>Dar<b>Mate</b>
-  </a>
-
-  <button type="button" class="burger" [class.x]="open()" (click)="open.set(!open())" aria-label="Menu" [attr.aria-expanded]="open()">
-    <span></span><span></span><span></span>
-  </button>
-
-  <div class="panel" [class.show]="open()">
-    <nav class="links">
-      <a routerLink="/" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }" (click)="closeAll()">Accueil</a>
-      <!-- <a routerLink="/properties" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }" (click)="closeAll()">Logements</a> -->
-
-      @if (auth.isLoggedIn()) {
-        @if (auth.isSeeker()) {
-          <a routerLink="/favorites" routerLinkActive="on" (click)="closeAll()">Favoris</a>
-          <a routerLink="/roommates" routerLinkActive="on" (click)="closeAll()">Colocataires</a>
-        }
-        @if (auth.isSeeker() || auth.isOwner()) {
-          <a routerLink="/rental-requests" routerLinkActive="on" (click)="closeAll()">Demandes</a>
-          <a routerLink="/messages" routerLinkActive="on" (click)="closeAll()">Messages</a>
-        }
-        @if (auth.isOwner()) {
-          <a routerLink="/properties/mine" routerLinkActive="on" (click)="closeAll()">Mes annonces</a>
-        }
-        @if (auth.isAdmin()) {
-          <a routerLink="/admin" routerLinkActive="on" (click)="closeAll()">Administration</a>
-        }
       } @else {
-      <a href="#about" (click)="scrollToSection($event, 'about')">À propos</a>
-      <a href="#contact" (click)="scrollToSection($event, 'contact')">Contact</a>
+      <a routerLink="/auth/login" (click)="closeAll()">
+        Se connecter
+      </a>
+
+      <a routerLink="/auth/register" class="cta" (click)="closeAll()">
+        Créer un compte
+      </a>
       }
+
     </nav>
 
-    <div class="actions">
-      @if (auth.isLoggedIn()) {
-        <a routerLink="/notifications" routerLinkActive="on" class="notif" aria-label="Notifications" title="Notifications" (click)="closeAll()">
-          <app-icon name="bell" [size]="20" />
-          @if (unread() > 0) { <span class="count">{{ unread() > 9 ? '9+' : unread() }}</span> }
-        </a>
-        @if (auth.isOwner()) { <a class="cta" routerLink="/properties/new" (click)="closeAll()">Publier</a> }
-
-        <div class="user">
-          <button type="button" class="user-btn" (click)="toggleUserMenu()" aria-haspopup="menu" [attr.aria-expanded]="userMenuOpen()">
-            <span class="avatar">{{ initial() }}</span><span class="who">Mon compte</span>
-          </button>
-          @if (userMenuOpen()) {
-            <div class="dropdown" role="menu">
-              <p class="mail">{{ auth.user()?.email }}</p>
-              <a routerLink="/profile" role="menuitem" (click)="closeAll()">Mon profil</a>
-              @if (auth.isOwner()) { <a routerLink="/properties/mine" role="menuitem" (click)="closeAll()">Mes annonces</a> }
-              @if (auth.isAdmin()) { <a routerLink="/admin" role="menuitem" (click)="closeAll()">Administration</a> }
-              <button type="button" class="danger" role="menuitem" (click)="logout()">Se déconnecter</button>
-            </div>
-          }
-        </div>
-      } @else {
-        <a routerLink="/auth/login" routerLinkActive="on" (click)="closeAll()">Se connecter</a>
-        <a class="cta" routerLink="/auth/register" (click)="closeAll()">Créer un compte</a>
-      }
-    </div>
   </div>
 </header>

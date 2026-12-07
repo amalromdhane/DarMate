@@ -2,13 +2,13 @@ from sqlalchemy import func, select, update
 
 from app.core.clock import utcnow
 from app.domain.entities import entities as e
-from app.domain.entities.enums import PropertyStatus, RentalStatus, ReviewTarget
+from app.domain.entities.enums import PropertyStatus
 from app.domain.repositories import ports
 from app.domain.repositories.ports import PropertySearchCriteria
 from app.infrastructure.models.property import (
     FavoriteModel, PropertyImageModel, PropertyModel, SavedSearchModel, SearchAlertModel,
 )
-from app.infrastructure.models.rental import RentalRequestModel, ReviewModel, VisitModel
+from app.infrastructure.models.rental import RentalRequestModel
 from app.infrastructure.repositories.base import SqlRepository
 
 
@@ -65,75 +65,6 @@ class SqlPropertyRepository(SqlRepository[e.Property], ports.PropertyRepository)
     def count_rental_requests(self, property_id):
         return self.s.execute(select(func.count()).select_from(RentalRequestModel)
                               .where(RentalRequestModel.property_id == property_id)).scalar_one()
-
-    def count_visits(self, property_id):
-        return self.s.execute(select(func.count()).select_from(VisitModel)
-                              .where(VisitModel.property_id == property_id)).scalar_one()
-
-    def list_by_owner(self, owner_id):
-        stmt = (select(PropertyModel)
-                .where(PropertyModel.owner_id == owner_id, PropertyModel.deleted_at.is_(None))
-                .order_by(PropertyModel.id.desc()))
-        return self._all(stmt)
-
-    def metrics_for_properties(self, ids):
-        out = {
-            i: {
-                "favorites": 0,
-                "rental_requests": 0,
-                "pending_rental_requests": 0,
-                "visits": 0,
-                "reviews_count": 0,
-                "rating_avg": None,
-            }
-            for i in ids
-        }
-        if not ids:
-            return out
-
-        for pid, cnt in self.s.execute(
-            select(FavoriteModel.property_id, func.count())
-            .where(FavoriteModel.property_id.in_(ids))
-            .group_by(FavoriteModel.property_id)
-        ).all():
-            out[pid]["favorites"] = int(cnt)
-
-        for pid, cnt in self.s.execute(
-            select(RentalRequestModel.property_id, func.count())
-            .where(RentalRequestModel.property_id.in_(ids))
-            .group_by(RentalRequestModel.property_id)
-        ).all():
-            out[pid]["rental_requests"] = int(cnt)
-
-        for pid, cnt in self.s.execute(
-            select(RentalRequestModel.property_id, func.count())
-            .where(
-                RentalRequestModel.property_id.in_(ids),
-                RentalRequestModel.status == RentalStatus.PENDING,
-            )
-            .group_by(RentalRequestModel.property_id)
-        ).all():
-            out[pid]["pending_rental_requests"] = int(cnt)
-
-        for pid, cnt in self.s.execute(
-            select(VisitModel.property_id, func.count())
-            .where(VisitModel.property_id.in_(ids))
-            .group_by(VisitModel.property_id)
-        ).all():
-            out[pid]["visits"] = int(cnt)
-
-        for pid, cnt, avg in self.s.execute(
-            select(ReviewModel.property_id, func.count(), func.avg(ReviewModel.rating))
-            .where(
-                ReviewModel.property_id.in_(ids),
-                ReviewModel.target_type == ReviewTarget.PROPERTY,
-            )
-            .group_by(ReviewModel.property_id)
-        ).all():
-            out[pid]["reviews_count"] = int(cnt)
-            out[pid]["rating_avg"] = round(float(avg), 2) if avg is not None else None
-
-        return out
 
 
 class SqlPropertyImageRepository(SqlRepository[e.PropertyImage], ports.PropertyImageRepository):

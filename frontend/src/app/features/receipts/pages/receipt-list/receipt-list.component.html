@@ -1,0 +1,22 @@
+<h1>{{ box() === 'received' ? 'Paiements reçus' : 'Mes reçus de paiement' }}</h1>
+@if (both()) {
+  <div class="row"><button [class.alt]="box() !== 'paid'" (click)="setBox('paid')">Mes paiements</button><button [class.alt]="box() !== 'received'" (click)="setBox('received')">Paiements reçus</button></div>
+}
+@if (items().length) {
+  <p class="muted">{{ items().length }} reçu(s) · total {{ total() | number:'1.2-2' }} {{ items()[0].currency }}</p>
+  <div class="wrap"><table class="card">
+    <thead><tr><th>N° reçu</th><th>Annonce</th><th>{{ box() === 'received' ? 'Payé par' : 'Propriétaire' }}</th><th>Date et heure</th><th class="num">Montant</th><th></th></tr></thead>
+    <tbody>
+      @for (r of items(); track r.id) {
+        <tr>
+          <td><b>{{ r.receipt_number }}</b></td>
+          <td><a [routerLink]="['/properties', r.property_id]">{{ r.property_title }}</a></td>
+          <td>{{ box() === 'received' ? r.payer_name : r.owner_name }}</td>
+          <td>{{ r.paid_at | date:'dd/MM/yyyy HH:mm' }}</td>
+          <td class="num">{{ r.amount | number:'1.2-2' }} {{ r.currency }}</td>
+          <td><a [routerLink]="['/receipts', r.id]">Voir</a></td>
+        </tr>
+      }
+    </tbody>
+  </table></div>
+} @else if (!loading()) { <p>Aucun reçu pour le moment.</p> }

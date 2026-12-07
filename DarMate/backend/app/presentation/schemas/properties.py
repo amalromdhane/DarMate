@@ -23,7 +23,6 @@ class PropertyIn(BaseModel):
     conditions: str | None = Field(default=None, max_length=3000)
     available_from: date | None = None
     publish: bool = False
-    submit_for_review: bool = False
 
 
 class PropertyUpdateIn(BaseModel):
