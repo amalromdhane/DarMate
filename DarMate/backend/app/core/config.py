@@ -37,6 +37,13 @@ class Settings(BaseSettings):
     max_image_mb: int = 5
     max_document_mb: int = 10
 
+    storage_backend: str = "local"  # "local" ou "s3"
+    s3_bucket_name: str = ""
+    aws_region: str = "us-east-1"
+
+    email_backend: str = "console"  # "console" ou "ses"
+    ses_sender_email: str = ""
+
     # --- Paiement Stripe ---
     stripe_secret_key: str = ""            # sk_test_... / sk_live_...
     stripe_webhook_secret: str = ""        # whsec_... (stripe listen / tableau de bord Stripe)
