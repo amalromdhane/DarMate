@@ -14,11 +14,9 @@ _OPEN = (RentalStatus.PENDING, RentalStatus.ACCEPTED)
 class SqlRentalRequestRepository(SqlRepository[e.RentalRequest], ports.RentalRequestRepository):
     model, entity = RentalRequestModel, e.RentalRequest
 
-    def list_sent(self, user_id):
-        group_ids = select(GroupMemberModel.group_id).where(GroupMemberModel.user_id == user_id)
-        stmt = select(RentalRequestModel).where(or_(
-            RentalRequestModel.applicant_user_id == user_id, RentalRequestModel.created_by_id == user_id,
-            RentalRequestModel.group_id.in_(group_ids))).order_by(RentalRequestModel.id.desc())
+    def list_sent(self, user_id: int):
+        stmt = (select(RentalRequestModel)
+                .where(or_(RentalRequestModel.applicant_user_id == user_id,RentalRequestModel.created_by_id == user_id,)).order_by(RentalRequestModel.id.desc()))
         return self._all(stmt)
 
     def list_received(self, owner_id, status):
