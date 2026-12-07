@@ -37,3 +37,18 @@ output "s3_bucket_arn" {
   description = "ARN du bucket S3 (pour les politiques IAM)"
   value       = module.storage.bucket_arn
 }
+
+output "sns_topic_arn" {
+  description = "ARN du topic SNS pour les alarmes CloudWatch"
+  value       = module.monitoring.sns_topic_arn
+}
+
+output "cloudwatch_backend_log_group" {
+  description = "Log Group CloudWatch du backend"
+  value       = module.monitoring.backend_log_group_name
+}
+
+output "ses_sender_email" {
+  description = "Adresse expediteur SES (vide si desactive)"
+  value       = module.ses.ses_sender_email
+}

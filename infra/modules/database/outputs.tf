@@ -3,6 +3,16 @@ output "db_endpoint" {
   value       = aws_db_instance.mysql.endpoint
 }
 
+output "db_address" {
+  description = "Nom DNS RDS sans le port (pour DB_HOST)"
+  value       = aws_db_instance.mysql.address
+}
+
+output "db_subnet_group_name" {
+  description = "Nom du DB subnet group privé"
+  value       = aws_db_subnet_group.main.name
+}
+
 output "db_name" {
   description = "Nom de la base de données"
   value       = aws_db_instance.mysql.db_name

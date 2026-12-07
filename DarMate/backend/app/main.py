@@ -1,7 +1,7 @@
 import logging
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -9,12 +9,12 @@ from fastapi.staticfiles import StaticFiles
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 from sqlalchemy.exc import IntegrityError
-from pathlib import Path
-from fastapi.staticfiles import StaticFiles
 
 from app.core.config import settings
 from app.core.exceptions import AppError
 from app.core.rate_limit import limiter
+from app.infrastructure.container import get_file_storage
+from app.infrastructure.external_services.services import guess_mime
 from app.presentation.api.v1.router import api_router
 
 logger = logging.getLogger("darmate")
@@ -69,9 +69,19 @@ async def unhandled_handler(_: Request, exc: Exception):
     return JSONResponse({"detail": "Une erreur interne est survenue. Réessayez plus tard."}, status_code=500)
 
 
-# Seules les photos d'annonces (public/) sont servies statiquement ; private/ ne l'est jamais.
-_public = Path(settings.upload_dir).resolve() / "public"
-_public.mkdir(parents=True, exist_ok=True)
-app.mount("/media/public", StaticFiles(directory=_public), name="media")
+# Seules les photos d'annonces (public/) sont servies publiquement ; private/ ne l'est jamais.
+if settings.storage_backend.lower() == "s3" and settings.s3_bucket_name:
+    @app.get("/media/public/{file_path:path}", include_in_schema=False)
+    def read_public_s3_media(file_path: str):
+        data = get_file_storage().read(f"public/{file_path}")
+        return Response(
+            content=data,
+            media_type=guess_mime(file_path),
+            headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"},
+        )
+else:
+    _public = Path(settings.upload_dir).resolve() / "public"
+    _public.mkdir(parents=True, exist_ok=True)
+    app.mount("/media/public", StaticFiles(directory=_public), name="media")
 
 app.include_router(api_router, prefix="/api/v1")
