@@ -1,3 +1,4 @@
+from decimal import Decimal
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -35,6 +36,20 @@ class Settings(BaseSettings):
     upload_dir: str = "uploads"
     max_image_mb: int = 5
     max_document_mb: int = 10
+
+    storage_backend: str = "local"  # "local" ou "s3"
+    s3_bucket_name: str = ""
+    aws_region: str = "us-east-1"
+
+    email_backend: str = "console"  # "console" ou "ses"
+    ses_sender_email: str = ""
+
+    # --- Paiement Stripe ---
+    stripe_secret_key: str = ""            # sk_test_... / sk_live_...
+    stripe_webhook_secret: str = ""        # whsec_... (stripe listen / tableau de bord Stripe)
+    stripe_currency: str = "eur"           # les prix des annonces sont en euros
+    dt_to_stripe_rate: Decimal = Decimal("1")      # taux prix annonce -> devise Stripe (1 = pas de conversion)
+    service_fee_percent: Decimal = Decimal("5")   # frais de service ajoutés au loyer, en %
 
     admin_email: str = "admin@darmate.local"
     admin_password: str = ""

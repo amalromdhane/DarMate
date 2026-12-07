@@ -88,7 +88,17 @@ def update_status(request_id: int, body: s.RentalStatusIn, actor: Actor = Depend
     return mappers.rental_out(views.build([usecase.execute(actor, request_id, body.status)])[0])
 
 
-@router.post("/{request_id}/confirm", response_model=s.RentalRequestOut)
-def confirm(request_id: int, actor: Actor = Depends(get_current_actor), usecase: uc.ConfirmRental = Depends(provide(uc.ConfirmRental)),
-            views: uc.RentalViews = Depends(provide(uc.RentalViews))):
+# Le CLIENT confirme : l'appli ajoute les frais (5 %) et renvoie l'URL de la page de paiement Stripe
+@router.post("/{request_id}/checkout", response_model=s.CheckoutOut, dependencies=[Depends(require_seeker)])
+def checkout(request_id: int, actor: Actor = Depends(get_current_actor),
+             usecase: uc.StartRentalPayment = Depends(provide(uc.StartRentalPayment))):
+    url, pricing = usecase.execute(actor, request_id)
+    return s.CheckoutOut(checkout_url=url, rent_amount=pricing.rent_dt, service_fee=pricing.fee_dt, total_amount=pricing.total_dt)
+
+
+# Appelé par le front au retour de Stripe : relit l'état du paiement chez Stripe et finalise la location si payé
+@router.post("/{request_id}/payment/sync", response_model=s.RentalRequestOut)
+def sync_payment(request_id: int, actor: Actor = Depends(get_current_actor),
+                 usecase: uc.SyncRentalPayment = Depends(provide(uc.SyncRentalPayment)),
+                 views: uc.RentalViews = Depends(provide(uc.RentalViews))):
     return mappers.rental_out(views.build([usecase.execute(actor, request_id)])[0])

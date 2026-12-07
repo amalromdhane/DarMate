@@ -88,7 +88,7 @@
             <div class="meta">
               @if (m.profile.budget_min != null || m.profile.budget_max != null) {
                 <div><small>Budget</small>
-                  <strong>{{ m.profile.budget_min | number:'1.0-0' }}–{{ m.profile.budget_max | number:'1.0-0' }} DT</strong></div>
+                  <strong>{{ m.profile.budget_min | number:'1.0-0' }}–{{ m.profile.budget_max | number:'1.0-0' }} €</strong></div>
               }
               <div><small>Propreté</small>
                 <span class="dots">@for (l of levels; track l) { <i [class.on]="l <= m.profile.cleanliness"></i> }</span></div>

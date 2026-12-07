@@ -41,11 +41,11 @@ class PropertyAccess:
             raise NotFoundError("Annonce introuvable.")  # 404 : ne révèle pas l'existence (anti-IDOR)
         return prop
 
-    def visible(self, property_id: int, viewer_id: int | None = None, is_admin: bool = False) -> e.Property:
+    def visible(self, property_id: int, viewer_id: int | None = None) -> e.Property:
         prop = self.props.get(property_id)
         if prop is None or prop.deleted_at is not None:
             raise NotFoundError("Annonce introuvable.")
-        if not is_admin and prop.status not in PUBLIC_STATUSES and prop.owner_id != viewer_id:
+        if prop.status not in PUBLIC_STATUSES and prop.owner_id != viewer_id:
             raise NotFoundError("Annonce introuvable.")
         return prop
 
@@ -59,7 +59,7 @@ class AlertNotifier:
             if search.user_id != prop.owner_id and matches_filters(search.filters, prop):
                 self.notifications.notify(search.user_id, NotificationType.NEW_PROPERTY,
                                           "Nouvelle annonce correspondant à votre recherche",
-                                          f"{prop.title} — {prop.price} DT", f"/properties/{prop.id}")
+                                          f"{prop.title} — {prop.price} €", f"/properties/{prop.id}")
                 alert.last_notified_at = utcnow()
                 self.alerts.update(alert)
 
@@ -93,10 +93,7 @@ class CreateProperty:
             address=cmd.address, latitude=cmd.latitude, longitude=cmd.longitude,
             coliving_allowed=cmd.coliving_allowed, max_roommates=cmd.max_roommates, conditions=cmd.conditions,
             available_from=cmd.available_from,
-            status=(
-                PropertyStatus.PENDING if cmd.submit_for_review
-                else (PropertyStatus.AVAILABLE if cmd.publish else PropertyStatus.DRAFT)
-            ))
+            status=PropertyStatus.AVAILABLE if cmd.publish else PropertyStatus.DRAFT)
         _validate(prop)
         prop = self.props.add(prop)
         self.audit.log(actor.id, "property.create", "property", prop.id)
@@ -128,7 +125,7 @@ class UpdateProperty:
 
 
 class SetPropertyStatus:
-    ALLOWED = {PropertyStatus.DRAFT, PropertyStatus.PENDING, PropertyStatus.AVAILABLE, PropertyStatus.SUSPENDED}
+    ALLOWED = {PropertyStatus.DRAFT, PropertyStatus.AVAILABLE, PropertyStatus.SUSPENDED}
 
     def __init__(self, access: PropertyAccess, props: ports.PropertyRepository, alerts: AlertNotifier,
                  audit: AuditService, uow: UnitOfWork) -> None:
@@ -140,10 +137,6 @@ class SetPropertyStatus:
             raise ValidationFailedError("Statut non autorisé (une annonce devient « louée » à la confirmation d'une location).")
         if prop.status == PropertyStatus.RENTED:
             raise ConflictError("Cette annonce est déjà louée.")
-        if prop.status == PropertyStatus.REJECTED and status == PropertyStatus.AVAILABLE:
-            raise ConflictError("Une annonce rejetée doit d'abord être soumise à nouveau pour validation.")
-        if prop.status == PropertyStatus.PENDING and status == PropertyStatus.AVAILABLE:
-            raise ForbiddenError("Cette annonce est en attente de validation par un administrateur.")
         was_available = prop.status == PropertyStatus.AVAILABLE
         prop.status = status
         self.props.update(prop)
@@ -173,9 +166,9 @@ class GetProperty:
         self.access, self.props, self.images, self.cities, self.categories = access, props, images, cities, categories
         self.favorites, self.reviews, self.directory, self.uow = favorites, reviews, directory, uow
 
-    def execute(self, property_id: int, viewer_id: int | None, is_admin: bool = False) -> PropertyDetail:
-        prop = self.access.visible(property_id, viewer_id, is_admin=is_admin)
-        if viewer_id != prop.owner_id and not is_admin:
+    def execute(self, property_id: int, viewer_id: int | None) -> PropertyDetail:
+        prop = self.access.visible(property_id, viewer_id)
+        if viewer_id != prop.owner_id:
             self.props.increment_views(prop.id)
             self.uow.commit()
         city, cat = self.cities.get(prop.city_id), self.categories.get(prop.category_id)
@@ -252,92 +245,8 @@ class PropertyStats:
 
     def execute(self, actor: Actor, property_id: int) -> dict:
         prop = self.access.owned(actor, property_id)
-        m = self.props.metrics_for_properties([prop.id])[prop.id]
-        return {
-            "views": prop.view_count,
-            "favorites": m["favorites"],
-            "rental_requests": m["rental_requests"],
-            "pending_rental_requests": m["pending_rental_requests"],
-            "visits": m["visits"],
-            "reviews_count": m["reviews_count"],
-            "rating_avg": m["rating_avg"],
-            "status": prop.status.value,
-        }
-
-
-class OwnerStats:
-    def __init__(self, props: ports.PropertyRepository, images: ports.PropertyImageRepository,
-                 cities: ports.CityRepository, categories: ports.CategoryRepository,
-                 audits: ports.AuditLogRepository) -> None:
-        self.props, self.images, self.cities, self.categories, self.audits = (
-            props, images, cities, categories, audits
-        )
-
-    def execute(self, actor: Actor) -> dict:
-        if not actor.is_owner:
-            raise ForbiddenError("Réservé aux propriétaires.")
-        owned = self.props.list_by_owner(actor.id)
-        ids = [p.id for p in owned if p.id is not None]
-        metrics = self.props.metrics_for_properties(ids)
-        imgs = self.images.list_for_properties(ids)
-        city_names = {c.id: c.name for c in self.cities.list_all()}
-        cat_names = {c.id: c.name for c in self.categories.list_all()}
-        mod_logs = self.audits.latest_for_entities("property", ids, "admin.property_moderation")
-
-        by_status = {s.value: 0 for s in PropertyStatus}
-        items = []
-        total_views = 0
-        total_favorites = 0
-        total_rental_requests = 0
-        pending_rental_requests = 0
-        total_visits = 0
-
-        for p in owned:
-            st = p.status.value
-            by_status[st] = by_status.get(st, 0) + 1
-            m = metrics[p.id]
-            total_views += p.view_count
-            total_favorites += m["favorites"]
-            total_rental_requests += m["rental_requests"]
-            pending_rental_requests += m["pending_rental_requests"]
-            total_visits += m["visits"]
-            log = mod_logs.get(p.id)
-            rejection_reason = (
-                (log.details or {}).get("reason")
-                if p.status == PropertyStatus.REJECTED and log
-                else None
-            )
-            items.append({
-                "id": p.id,
-                "title": p.title,
-                "status": st,
-                "price": float(p.price),
-                "city_name": city_names.get(p.city_id, ""),
-                "category_name": cat_names.get(p.category_id, ""),
-                "cover": imgs[p.id][0].path if imgs.get(p.id) else None,
-                "views": p.view_count,
-                "favorites": m["favorites"],
-                "rental_requests": m["rental_requests"],
-                "pending_rental_requests": m["pending_rental_requests"],
-                "visits": m["visits"],
-                "reviews_count": m["reviews_count"],
-                "rating_avg": m["rating_avg"],
-                "rejection_reason": rejection_reason,
-                "created_at": p.created_at.isoformat() if p.created_at else None,
-            })
-
-        return {
-            "summary": {
-                "total_properties": len(owned),
-                "total_views": total_views,
-                "total_favorites": total_favorites,
-                "total_rental_requests": total_rental_requests,
-                "pending_rental_requests": pending_rental_requests,
-                "total_visits": total_visits,
-                "by_status": by_status,
-            },
-            "items": items,
-        }
+        return {"views": prop.view_count, "favorites": self.props.count_favorites(prop.id),
+                "rental_requests": self.props.count_rental_requests(prop.id)}
 
 
 class ToggleFavorite:

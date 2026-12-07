@@ -1,12 +1,10 @@
-from app.application.dto.dto import Actor, AdminPropertyView, AdminUserView, Page
+from app.application.dto.dto import Actor, Page
 from app.application.interfaces.services import UnitOfWork
-from app.application.use_cases.common import AuditService, NotificationService, UserDirectory
-from app.application.use_cases.properties import AlertNotifier
+from app.application.use_cases.common import AuditService
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationFailedError
 from app.domain.entities import entities as e
-from app.domain.entities.enums import NotificationType, PropertyStatus, RoleName, UserStatus
+from app.domain.entities.enums import RoleName, UserStatus
 from app.domain.repositories import ports
-from app.domain.repositories.ports import PropertySearchCriteria
 
 SETTING_PREFIXES = ("compat_weight_", "site_")
 
@@ -17,26 +15,23 @@ def _require_admin(actor: Actor) -> None:
 
 
 class AdminUsers:
-    def __init__(self, users: ports.UserRepository, profiles: ports.UserProfileRepository,
-                 tokens: ports.RefreshTokenRepository, audit: AuditService, uow: UnitOfWork) -> None:
-        self.users, self.profiles, self.tokens, self.audit, self.uow = users, profiles, tokens, audit, uow
+    def __init__(self, users: ports.UserRepository, tokens: ports.RefreshTokenRepository,
+                 audit: AuditService, uow: UnitOfWork) -> None:
+        self.users, self.tokens, self.audit, self.uow = users, tokens, audit, uow
 
-    def list(self, actor: Actor, text: str | None, status: UserStatus | None, page: int, size: int,
-             role: RoleName | None = None) -> Page:
+    def list(self, actor: Actor, text: str | None, status: UserStatus | None, page: int, size: int) -> Page:
         _require_admin(actor)
-        rows, total = self.users.search(text, status, page, size, role.value if role else None)
-        items = [AdminUserView(u, self.profiles.get_by_user(u.id), self.users.get_roles(u.id)) for u in rows]
-        return Page(items, total, page, size)
+        rows, total = self.users.search(text, status, page, size)
+        return Page([(u, self.users.get_roles(u.id)) for u in rows], total, page, size)
 
-    def set_status(self, actor: Actor, user_id: int, status: UserStatus) -> AdminUserView:
+    def set_status(self, actor: Actor, user_id: int, status: UserStatus) -> e.User:
         _require_admin(actor)
         user = self.users.get(user_id)
         if user is None:
             raise NotFoundError("Utilisateur introuvable.")
         if user.id == actor.id:
             raise ConflictError("Vous ne pouvez pas modifier votre propre statut.")
-        roles = self.users.get_roles(user_id)
-        if RoleName.ADMIN.value in roles:
+        if RoleName.ADMIN.value in self.users.get_roles(user_id):
             raise ForbiddenError("Le statut d'un administrateur ne peut pas être modifié ici.")
         user.status = status
         self.users.update(user)
@@ -44,7 +39,7 @@ class AdminUsers:
             self.tokens.revoke_all_for_user(user.id)  # coupe les sessions ouvertes
         self.audit.log(actor.id, "admin.user_status", "user", user.id, status=status.value)
         self.uow.commit()
-        return AdminUserView(user, self.profiles.get_by_user(user.id), roles)
+        return user
 
 
 class ReferenceData:
@@ -177,93 +172,3 @@ class AdminStats:
     def execute(self, actor: Actor) -> dict[str, int]:
         _require_admin(actor)
         return self.stats.global_stats()
-
-
-class AdminProperties:
-    ALLOWED_DECISIONS = {PropertyStatus.AVAILABLE, PropertyStatus.REJECTED, PropertyStatus.SUSPENDED}
-
-    def __init__(self, props: ports.PropertyRepository, images: ports.PropertyImageRepository,
-                 cities: ports.CityRepository, categories: ports.CategoryRepository,
-                 users: ports.UserRepository, directory: UserDirectory, audits: ports.AuditLogRepository,
-                 alerts: AlertNotifier, notifications: NotificationService, audit: AuditService,
-                 uow: UnitOfWork) -> None:
-        self.props, self.images, self.cities, self.categories = props, images, cities, categories
-        self.users, self.directory, self.audits = users, directory, audits
-        self.alerts, self.notifications, self.audit, self.uow = alerts, notifications, audit, uow
-
-    def _build_views(self, rows: list[e.Property]) -> list[AdminPropertyView]:
-        ids = [p.id for p in rows if p.id is not None]
-        imgs = self.images.list_for_properties(ids)
-        city_names = {c.id: c.name for c in self.cities.list_all()}
-        cat_names = {c.id: c.name for c in self.categories.list_all()}
-        mod_logs = self.audits.latest_for_entities("property", ids, "admin.property_moderation")
-        views = []
-        for p in rows:
-            owner = self.users.get(p.owner_id)
-            log = mod_logs.get(p.id)
-            reason = (log.details or {}).get("reason") if p.status == PropertyStatus.REJECTED and log else None
-            views.append(AdminPropertyView(
-                property=p,
-                owner_name=self.directory.name_of(p.owner_id),
-                owner_email=owner.email if owner else "",
-                city_name=city_names.get(p.city_id, ""),
-                category_name=cat_names.get(p.category_id, ""),
-                images=imgs.get(p.id, []),
-                rejection_reason=reason,
-            ))
-        return views
-
-    def list(self, actor: Actor, text: str | None, status: PropertyStatus | None, page: int, size: int) -> Page:
-        _require_admin(actor)
-        criteria = PropertySearchCriteria(text=text, status=status, available_only=False)
-        rows, total = self.props.search(criteria, page, size)
-        return Page(self._build_views(rows), total, page, size)
-
-    def moderate(self, actor: Actor, property_id: int, status: PropertyStatus, reason: str | None = None) -> AdminPropertyView:
-        _require_admin(actor)
-        if status not in self.ALLOWED_DECISIONS:
-            raise ValidationFailedError("Décision de modération invalide.")
-        prop = self.props.get(property_id)
-        if prop is None or prop.deleted_at is not None:
-            raise NotFoundError("Annonce introuvable.")
-        if prop.status == PropertyStatus.RENTED:
-            raise ConflictError("Une annonce déjà louée ne peut pas être modérée.")
-        clean_reason = (reason or "").strip() or None
-        if status == PropertyStatus.REJECTED and not clean_reason:
-            raise ValidationFailedError("Veuillez préciser le motif du rejet.")
-
-        was_available = prop.status == PropertyStatus.AVAILABLE
-        prop.status = status
-        self.props.update(prop)
-
-        if status == PropertyStatus.AVAILABLE and not was_available:
-            self.alerts.new_property(prop)
-
-        if status == PropertyStatus.AVAILABLE:
-            self.notifications.notify(
-                prop.owner_id,
-                NotificationType.PROPERTY_MODERATION,
-                "Annonce validée et publiée",
-                f"Votre annonce « {prop.title} » est désormais visible par les chercheurs.",
-                f"/properties/{prop.id}",
-            )
-        elif status == PropertyStatus.REJECTED:
-            self.notifications.notify(
-                prop.owner_id,
-                NotificationType.PROPERTY_MODERATION,
-                "Annonce rejetée",
-                f"Votre annonce « {prop.title} » a été refusée : {clean_reason}",
-                "/properties/mine",
-            )
-        elif status == PropertyStatus.SUSPENDED:
-            self.notifications.notify(
-                prop.owner_id,
-                NotificationType.PROPERTY_MODERATION,
-                "Annonce suspendue par l'administration",
-                clean_reason or f"Votre annonce « {prop.title} » a été suspendue.",
-                "/properties/mine",
-            )
-
-        self.audit.log(actor.id, "admin.property_moderation", "property", prop.id, status=status.value, reason=clean_reason)
-        self.uow.commit()
-        return self._build_views([prop])[0]

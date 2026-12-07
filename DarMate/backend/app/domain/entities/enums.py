@@ -16,9 +16,7 @@ class RoleName(str, Enum):
 
 class PropertyStatus(str, Enum):
     DRAFT = "DRAFT"
-    PENDING = "PENDING"
     AVAILABLE = "AVAILABLE"
-    REJECTED = "REJECTED"
     SUSPENDED = "SUSPENDED"
     RENTED = "RENTED"
 
@@ -74,4 +72,3 @@ class NotificationType(str, Enum):
     ROOMMATE_REQUEST = "ROOMMATE_REQUEST"
     VISIT = "VISIT"
     NEW_PROPERTY = "NEW_PROPERTY"
-    PROPERTY_MODERATION = "PROPERTY_MODERATION"

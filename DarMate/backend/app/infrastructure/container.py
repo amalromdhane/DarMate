@@ -6,10 +6,13 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.application.interfaces import services as sp
+from app.core.config import settings
 from app.domain.repositories import ports as rp
 from app.infrastructure.external_services.realtime import manager
+from app.infrastructure.external_services.stripe_gateway import StripePaymentGateway
 from app.infrastructure.external_services.services import (
-    Argon2PasswordHasher, ConsoleEmailSender, JwtTokenService, LocalFileStorage, SqlUnitOfWork,
+    Argon2PasswordHasher, ConsoleEmailSender, JwtTokenService, LocalFileStorage,
+    S3FileStorage, SesEmailSender, SqlUnitOfWork,
 )
 from app.infrastructure.repositories import geo, messaging, properties, rentals, social, stats, users
 
@@ -52,9 +55,28 @@ _SINGLETONS: dict[type, Any] = {
     sp.PasswordHasher: Argon2PasswordHasher(),
     sp.TokenService: JwtTokenService(),
     sp.FileStorage: None,  # créé paresseusement (dépend de la config)
-    sp.EmailSender: ConsoleEmailSender(),
+    sp.EmailSender: None,  # créé paresseusement (dépend de la config)
     sp.RealtimePublisher: manager,
+    sp.PaymentGateway: StripePaymentGateway(),
 }
+
+
+def _create_file_storage() -> sp.FileStorage:
+    if settings.storage_backend.lower() == "s3" and settings.s3_bucket_name:
+        return S3FileStorage()
+    return LocalFileStorage()
+
+
+def _create_email_sender() -> sp.EmailSender:
+    if settings.email_backend.lower() == "ses" and settings.ses_sender_email:
+        return SesEmailSender()
+    return ConsoleEmailSender()
+
+
+def get_file_storage() -> sp.FileStorage:
+    if _SINGLETONS[sp.FileStorage] is None:
+        _SINGLETONS[sp.FileStorage] = _create_file_storage()
+    return _SINGLETONS[sp.FileStorage]
 
 
 class Container:
@@ -69,7 +91,7 @@ class Container:
             return self._cache[cls]
         if cls in _SINGLETONS:
             if _SINGLETONS[cls] is None:
-                _SINGLETONS[cls] = LocalFileStorage()
+                _SINGLETONS[cls] = _create_file_storage() if cls is sp.FileStorage else _create_email_sender()
             return _SINGLETONS[cls]
         impl = _REGISTRY.get(cls)
         if impl is not None:

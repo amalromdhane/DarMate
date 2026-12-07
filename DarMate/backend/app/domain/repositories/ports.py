@@ -4,8 +4,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
-from typing import Any
-
 from app.domain.entities import entities as e
 from app.domain.entities.enums import PropertyStatus, RentalStatus, UserStatus
 from app.domain.repositories.base import Repository
@@ -35,7 +33,7 @@ class UserRepository(Repository[e.User]):
     @abstractmethod
     def set_roles(self, user_id: int, roles: list[str]) -> None: ...
     @abstractmethod
-    def search(self, text: str | None, status: UserStatus | None, page: int, size: int, role: str | None = None) -> tuple[list[e.User], int]: ...
+    def search(self, text: str | None, status: UserStatus | None, page: int, size: int) -> tuple[list[e.User], int]: ...
 
 
 class UserProfileRepository(Repository[e.UserProfile]):
@@ -56,9 +54,7 @@ class PasswordResetRepository(Repository[e.PasswordResetToken]):
 
 
 class IdentityDocumentRepository(Repository[e.IdentityDocument]): ...
-class AuditLogRepository(Repository[e.AuditLog]):
-    @abstractmethod
-    def latest_for_entities(self, entity_type: str, entity_ids: list[int], action: str) -> dict[int, e.AuditLog]: ...
+class AuditLogRepository(Repository[e.AuditLog]): ...
 class ReportRepository(Repository[e.Report]): ...
 
 
@@ -102,12 +98,6 @@ class PropertyRepository(Repository[e.Property]):
     def count_favorites(self, property_id: int) -> int: ...
     @abstractmethod
     def count_rental_requests(self, property_id: int) -> int: ...
-    @abstractmethod
-    def count_visits(self, property_id: int) -> int: ...
-    @abstractmethod
-    def list_by_owner(self, owner_id: int) -> list[e.Property]: ...
-    @abstractmethod
-    def metrics_for_properties(self, ids: list[int]) -> dict[int, dict[str, Any]]: ...
 
 
 class PropertyImageRepository(Repository[e.PropertyImage]):

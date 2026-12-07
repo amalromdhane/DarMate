@@ -77,19 +77,16 @@ export class PropertyListComponent implements OnInit {
     if (v.q) out.push({ key: 'q', label: `« ${v.q} »` });
     if (v.city_id) out.push({ key: 'city_id', label: this.cities().find(c => String(c.id) === v.city_id)?.name ?? 'Ville' });
     if (v.category_id) out.push({ key: 'category_id', label: this.categories().find(c => String(c.id) === v.category_id)?.name ?? 'Type' });
-    if (v.min_price) out.push({ key: 'min_price', label: `≥ ${v.min_price} DT` });
-    if (v.max_price) out.push({ key: 'max_price', label: `≤ ${v.max_price} DT` });
+    if (v.min_price) out.push({ key: 'min_price', label: `≥ ${v.min_price} €` });
+    if (v.max_price) out.push({ key: 'max_price', label: `≤ ${v.max_price} €` });
     if (v.min_rooms) out.push({ key: 'min_rooms', label: `${v.min_rooms}+ pièces` });
     if (v.coliving) out.push({ key: 'coliving', label: 'Colocation' });
     this.active.set(out);
   }
   toggleFav(p: PropertyCard): void {
-  if (!this.auth.isLoggedIn()) { this.router.navigate(['/auth/login']); return; }
-  const next = !p.is_favorite;
-  const set = (v: boolean) => this.result.update(r => r && { ...r, items: r.items.map(x => x.id === p.id ? { ...x, is_favorite: v } : x) });
-  set(next);
-  (next ? this.favs.add(p.id) : this.favs.remove(p.id)).subscribe({ error: () => set(!next) });
-}
+    if (!this.auth.isLoggedIn()) { this.router.navigate(['/auth/login']); return; }
+    (p.is_favorite ? this.favs.remove(p.id) : this.favs.add(p.id)).subscribe(() => this.load());
+  }
   saveSearch(): void {
     const name = prompt('Nom de la recherche ?');
     if (name) this.svc.saveSearch(name, this.filters(), true).subscribe(() => this.toast.show('Recherche enregistrée avec alerte.'));

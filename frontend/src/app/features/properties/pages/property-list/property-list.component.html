@@ -23,7 +23,7 @@
     <label class="field grow"><app-icon name="search" [size]="18" /><input formControlName="q" placeholder="Titre, quartier, mot-clé…" aria-label="Rechercher"></label>
     <label class="field"><app-icon name="pin" [size]="18" />
       <select formControlName="city_id" aria-label="Ville"><option value="">Toutes les villes</option>@for (c of cities(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }</select></label>
-    <label class="field price"><app-icon name="tag" [size]="18" /><input formControlName="min_price" type="number" min="0" placeholder="Min DT" aria-label="Prix minimum"><span>–</span><input formControlName="max_price" type="number" min="0" placeholder="Max DT" aria-label="Prix maximum"></label>
+    <label class="field price"><app-icon name="tag" [size]="18" /><input formControlName="min_price" type="number" min="0" placeholder="Min €" aria-label="Prix minimum"><span>–</span><input formControlName="max_price" type="number" min="0" placeholder="Max €" aria-label="Prix maximum"></label>
     <button type="button" class="ghost" (click)="advanced.set(!advanced())" [attr.aria-expanded]="advanced()"><app-icon name="sliders" [size]="18" /> Filtres</button>
   </div>
   <div class="chips">
